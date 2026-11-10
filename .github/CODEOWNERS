@@ -1,0 +1,7 @@
+# Replace @your-github-username with the real reviewer / team. With branch protection
+# ("Require review from Code Owners") this makes code review mandatory.
+*                       @your-github-username
+/.github/               @your-github-username
+/infrastructure/        @your-github-username
+/security/              @your-github-username
+/backend/app/security/  @your-github-username

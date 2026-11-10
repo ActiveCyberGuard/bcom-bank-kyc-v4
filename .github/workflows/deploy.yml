@@ -1,0 +1,112 @@
+# Reusable deployment. The GitHub *environment* (dev / staging / production) carries its own secrets,
+# and "production" is configured with Required reviewers = the manual approval gate.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment: { type: string, required: true }
+      image: { type: string, required: true }
+      image_tag: { type: string, required: true }
+      run_zap: { type: boolean, required: false, default: false }
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      ENV_URL: ${{ vars.ENV_URL }}
+      IMAGE_TAG: ${{ inputs.image_tag }}
+      REGISTRY_IMAGE: ${{ inputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---- Mode A: a real server was configured through environment secrets --------------------
+      - name: "S7/S9 Deploy and migrate on remote host (deploy.sh does backup, migrate, switch, verify, rollback)"
+        if: env.DEPLOY_HOST != ''
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && git fetch --quiet origin && git checkout --quiet ${{ github.sha }} && bash infrastructure/scripts/deploy.sh '$IMAGE_TAG'"
+      - name: S11 Verify remote health
+        if: env.DEPLOY_HOST != '' && env.ENV_URL != ''
+        run: bash infrastructure/scripts/verify.sh "$ENV_URL" 30
+
+      # ---- Mode B: no server configured -> deploy an ephemeral stack on the runner --------------
+      # Real PostgreSQL + migrations + Nginx gateway + the pushed images, so staging gates are genuine.
+      - name: S7 Prepare ephemeral environment
+        if: env.DEPLOY_HOST == ''
+        run: |
+          bash infrastructure/scripts/gen-env.sh
+          DEMO=$(python3 -c "import secrets;print(secrets.token_urlsafe(12)+'aA1!')")
+          echo "::add-mask::$DEMO"
+          { echo "DEMO_PASSWORD=$DEMO"; echo "IMAGE_TAG=$IMAGE_TAG"; echo "REGISTRY_IMAGE=$REGISTRY_IMAGE";
+            echo "APP_ENV=${{ inputs.environment }}"; } >> .env
+          echo "DEMO_PASSWORD=$DEMO" >> "$GITHUB_ENV"
+      - name: Log in to registry
+        if: env.DEPLOY_HOST == ''
+        uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: S9 Database migration (abort deployment on failure)
+        if: env.DEPLOY_HOST == ''
+        run: |
+          docker compose pull --quiet backend frontend
+          docker compose up -d --wait db
+          docker compose run --rm migrate
+      - name: S7 Switch containers to ${{ inputs.image_tag }}
+        if: env.DEPLOY_HOST == ''
+        run: docker compose up -d --wait backend frontend gateway
+      - name: S11 Verify health
+        id: verify
+        if: env.DEPLOY_HOST == ''
+        run: bash infrastructure/scripts/verify.sh http://localhost:8080 30
+      - name: S11 Smoke test (login and protected API through the gateway)
+        if: env.DEPLOY_HOST == ''
+        run: |
+          docker compose --profile demo run --rm seed
+          TOKEN=$(curl -fsS -X POST http://localhost:8080/api/v1/auth/login -H 'content-type: application/json' \
+            -d "{\"username\":\"admin1\",\"password\":\"$DEMO_PASSWORD\"}" | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+          curl -fsS http://localhost:8080/api/v1/audit/verify -H "Authorization: Bearer $TOKEN" | grep -q '"valid":true'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/metrics); [ "$code" = "404" ]   # metrics not public
+          echo "smoke test passed"
+      - name: S10 Auto-rollback on failed verification
+        if: failure() && steps.verify.outcome == 'failure'
+        run: |
+          if [ -n "${DEPLOY_HOST}" ]; then echo "remote deploy.sh already rolled back"; else
+            echo "::error::Health check failed. The ephemeral stack is discarded; no previous release was touched."; docker compose logs --tail 80; fi
+
+      # ---- S8: dynamic security testing (staging only) ------------------------------------------
+      - name: S8 OWASP ZAP baseline scan
+        if: inputs.run_zap && env.DEPLOY_HOST == ''
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: http://localhost:8080
+          rules_file_name: security/zap-rules.tsv
+          cmd_options: -I          # warnings are reported; rules marked FAIL in zap-rules.tsv block the pipeline
+          allow_issue_writing: false
+          fail_action: true
+      - name: S8 OWASP ZAP baseline scan (remote staging)
+        if: inputs.run_zap && env.DEPLOY_HOST != '' && env.ENV_URL != ''
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ vars.ENV_URL }}
+          rules_file_name: security/zap-rules.tsv
+          cmd_options: -I
+          allow_issue_writing: false
+          fail_action: true
+
+      - name: Tear down ephemeral stack
+        if: always() && env.DEPLOY_HOST == ''
+        run: docker compose down -v --remove-orphans

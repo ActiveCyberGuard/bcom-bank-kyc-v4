@@ -1,0 +1,42 @@
+# Manual rollback:  Actions -> "Rollback" -> Run workflow -> choose environment and the image tag to restore.
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment: { description: "Environment to roll back", required: true, type: choice, options: [dev, staging, production] }
+      image_tag: { description: "Image tag (commit SHA) to restore, e.g. the previous good release", required: true, type: string }
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: S10 Rollback ${{ inputs.environment }} to ${{ inputs.image_tag }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      ENV_URL: ${{ vars.ENV_URL }}
+      TAG: ${{ inputs.image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: S10 Require a configured server
+        if: env.DEPLOY_HOST == ''
+        run: |
+          echo "::error::No DEPLOY_HOST secret for this environment. The same rollback runs on any host with:  bash infrastructure/scripts/rollback.sh <tag>"
+          exit 1
+      - name: S10 Restore previous image on the host
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && bash infrastructure/scripts/rollback.sh '$TAG'"
+      - name: S11 Health verification after rollback
+        if: env.ENV_URL != ''
+        run: bash infrastructure/scripts/verify.sh "$ENV_URL" 30

@@ -1,0 +1,8 @@
+title = "BCom Digital KYC gitleaks config"
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test fixtures and documented placeholders"
+paths = ['''backend/tests/''', '''\.env\.example$''', '''package-lock\.json$''']
+regexes = ['''test-only-[A-Za-z0-9-]+''', '''Demo!Passw0rd#2026''']

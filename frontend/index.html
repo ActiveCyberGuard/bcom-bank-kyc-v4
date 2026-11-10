@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c1a3a" />
+    <title>BCom Digital KYC · BCom Bank PLC</title>
+    <style>
+      #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+        background:radial-gradient(1200px 600px at 50% -10%,#1f3a8a 0%,#0c1a3a 55%,#070f26 100%);color:#fff;font-family:Inter,system-ui,sans-serif;z-index:9999;transition:opacity .4s}
+      #splash .ring{width:46px;height:46px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#22d3ee;animation:spin 1s linear infinite}
+      #splash b{font-size:20px;letter-spacing:.02em} #splash small{opacity:.6;font-size:12px}
+      @keyframes spin{to{transform:rotate(360deg)}}
+    </style>
+  </head>
+  <body>
+    <div id="splash"><div class="ring"></div><b>BCom Digital KYC</b><small>Banking on Trust. Secured by Technology.</small></div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

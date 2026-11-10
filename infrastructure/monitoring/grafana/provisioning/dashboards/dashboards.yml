@@ -1,0 +1,3 @@
+apiVersion: 1
+providers:
+  - { name: bcom, folder: BCom Digital KYC, type: file, options: { path: /var/lib/grafana/dashboards } }
