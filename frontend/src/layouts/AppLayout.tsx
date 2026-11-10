@@ -1,4 +1,4 @@
-import { Activity, ClipboardCheck, LayoutDashboard, LogOut, Menu, Moon, PlusCircle, ScrollText, ShieldAlert, Sliders, Sun, Users as UsersIcon, FileText, X } from "lucide-react";
+import { Activity, ClipboardCheck, GitBranch, LayoutDashboard, LogOut, Menu, Moon, PlusCircle, ScrollText, ShieldAlert, Sliders, Sun, Users as UsersIcon, FileText, X } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { Logo } from "../components/Logo";
@@ -18,6 +18,7 @@ const NAV: { to: string; text: string; icon: typeof Menu; roles?: Role[] }[] = [
   { to: "/risk-rules", text: "Risk Rules", icon: Sliders, roles: ["admin", "compliance"] },
   { to: "/users", text: "User Admin", icon: UsersIcon, roles: ["admin"] },
   { to: "/system", text: "System Health", icon: Activity, roles: ["admin"] },
+  { to: "/pipeline", text: "DevSecOps Pipeline", icon: GitBranch, roles: ["admin", "compliance"] },
 ];
 
 export default function AppLayout() {

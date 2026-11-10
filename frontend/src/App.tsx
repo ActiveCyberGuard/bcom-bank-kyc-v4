@@ -9,6 +9,7 @@ import Applications from "./pages/Applications";
 import Audit from "./pages/Audit";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
+import Pipeline from "./pages/Pipeline";
 import RiskRules from "./pages/RiskRules";
 import System from "./pages/System";
 import Users from "./pages/Users";
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="/audit" element={<Guard roles={["admin", "compliance"]}><Audit /></Guard>} />
           <Route path="/risk-rules" element={<Guard roles={["admin", "compliance"]}><RiskRules /></Guard>} />
           <Route path="/users" element={<Guard roles={["admin"]}><Users /></Guard>} />
+          <Route path="/pipeline" element={<Guard roles={["admin", "compliance"]}><Pipeline /></Guard>} />
           <Route path="/system" element={<Guard roles={["admin"]}><System /></Guard>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
