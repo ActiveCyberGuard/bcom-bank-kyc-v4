@@ -162,8 +162,8 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: S4 Trivy filesystem scan (vulnerabilities and secrets)
         run: |
-          docker run --rm -v "$PWD:/repo" aquasecurity/trivy:latest fs \
-            --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /repo
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
+          trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .
 
   s4-depcheck:
     name: S4 OWASP Dependency-Check (optional, set repo variable ENABLE_DEPCHECK=true)
@@ -206,8 +206,8 @@ jobs:
           provenance: false
       - name: S5 Trivy image scan (blocks HIGH and CRITICAL)
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasecurity/trivy:latest image \
-            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
+          trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
             ${{ needs.s1-source.outputs.image }}/${{ matrix.component }}:${{ github.sha }}
 
   # ---------------------------------------------------------------- S6
