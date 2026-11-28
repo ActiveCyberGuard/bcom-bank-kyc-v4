@@ -12,6 +12,7 @@ from fastapi import (
 )
 from fastapi.responses import Response
 from sqlalchemy import func, or_, select
+from app.models.application import StatusHistory
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -23,7 +24,7 @@ from app.security.crypto import DecryptionError
 from app.security.deps import get_current_user, require_roles
 from app.security.ratelimit import client_ip
 from app.services import application_service as svc
-from app.services import audit_service, document_service
+from app.services import audit_service, document_service, ocr_service
 from app.services.document_service import UploadError
 
 router = APIRouter(prefix="/api/v1/applications", tags=["Applications"])
@@ -69,6 +70,8 @@ def list_applications(
     status: str | None = None,
     risk_level: str | None = None,
     q: str | None = None,
+    decided: str | None = None,
+    escalated: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     user: User = Depends(get_current_user),
@@ -76,7 +79,19 @@ def list_applications(
 ):
     stmt = select(Applicant).where(svc.visible_to(user))
     if status:
-        stmt = stmt.where(Applicant.status == status)
+        stmt = stmt.where(Applicant.status.in_([x for x in status.split(",") if x]))
+    if decided == "me":
+        stmt = stmt.where(Applicant.decided_by == user.id)
+    if escalated == "me":
+        stmt = stmt.where(
+            Applicant.id.in_(
+                select(StatusHistory.applicant_id).where(
+                    StatusHistory.actor_username == user.username,
+                    StatusHistory.from_status == AppStatus.PENDING_REVIEW,
+                    StatusHistory.to_status == AppStatus.PENDING_COMPLIANCE,
+                )
+            )
+        )
     if risk_level:
         stmt = stmt.where(Applicant.risk_level == risk_level)
     if q:
@@ -159,7 +174,7 @@ def update_draft(
 
 
 @router.post("/{ref}/documents", status_code=201)
-async def upload(
+def upload(
     ref: str,
     request: Request,
     doc_type: str = Form(...),
@@ -172,7 +187,7 @@ async def upload(
         raise HTTPException(
             409, "Documents can only be changed while the application is a draft"
         )
-    data = await file.read(
+    data = file.file.read(
         get_settings().max_upload_bytes + 1
     )  # never read more than limit + 1 byte
     try:
@@ -197,13 +212,19 @@ async def upload(
         ip=client_ip(request),
         details={"doc_type": doc_type, "size": doc.size},
     )
-    return {
+    out = {
         "id": str(doc.id),
         "doc_type": doc.doc_type,
         "name": doc.original_name,
         "size": doc.size,
         "content_type": doc.content_type,
     }
+    if (
+        doc.doc_type == "nid_copy"
+    ):  # instant feedback for the officer: flags only, never the values
+        check = document_service.nid_check(db, app, svc.get_pii(app))
+        out["ocr"] = {**check, **ocr_service.verdict(check)}
+    return out
 
 
 @router.get("/{ref}/documents/{doc_id}")
@@ -239,6 +260,22 @@ def download(
     return Response(
         body, media_type=doc.content_type, headers={"Content-Disposition": "inline"}
     )
+
+
+@router.get("/{ref}/document-check")
+def document_check(
+    ref: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """OCR cross-check of the NID copy against the entered NID/DOB (flags only, no personal values)."""
+    app = _load(db, user, ref)
+    if (
+        user.role not in (Role.REVIEWER.value, Role.COMPLIANCE.value)
+        and app.created_by != user.id
+    ):
+        raise HTTPException(403, "You are not permitted to view document checks")
+    c = document_service.nid_check(db, app, svc.get_pii(app))
+    db.commit()
+    return {**c, **ocr_service.verdict(c)}
 
 
 @router.post("/{ref}/submit")

@@ -48,3 +48,27 @@ flowchart LR
   dev[git push] --> GH[GitHub Actions] --> REG[(GHCR images tagged with commit SHA)]
   REG --> DEV[Dev] --> STG[Staging + ZAP] --> APPROVE{{Manual approval}} --> PROD[Production]
 ```
+
+## 5. NID copy OCR cross-check
+
+```mermaid
+sequenceDiagram
+  participant O as Officer
+  participant API as FastAPI (worker thread)
+  participant OCR as Local OCR (RapidOCR + pdfium)
+  participant DB as PostgreSQL
+  O->>API: upload NID copy (PNG/JPG/PDF)
+  API->>API: magic-byte check, 5 MB cap
+  API->>OCR: read text (image or PDF page)
+  OCR-->>API: NID candidates + birth-date candidates
+  API->>DB: store them AES-GCM encrypted (ocr_enc)
+  API-->>O: match / mismatch / unreadable (flags only)
+  O->>API: submit
+  API->>API: compare with the CURRENT typed values
+  alt match
+    API->>DB: screening check PASSED
+  else mismatch or unreadable
+    API->>DB: factor doc_mismatch (60) or doc_unverified (30), route to Compliance
+  end
+```
+Because the comparison runs again at submission, editing a field after the upload cannot hide a mismatch.

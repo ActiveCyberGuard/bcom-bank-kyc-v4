@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models.application import Applicant, ApplicationDocument
-from app.security.crypto import decrypt_bytes, encrypt_bytes
+from app.security.crypto import decrypt_bytes, decrypt_json, encrypt_bytes, encrypt_json
+from app.services import ocr_service
 
 MAGIC = {
     b"%PDF-": "application/pdf",
@@ -79,7 +80,35 @@ def save_document(
     )
     db.add(doc)
     db.flush()
+    if doc_type == "nid_copy":
+        _store_ocr(app, doc, data)
     return doc
+
+
+def _store_ocr(app: Applicant, doc: ApplicationDocument, data: bytes) -> None:
+    info = ocr_service.extract_identity(data, doc.content_type)
+    doc.ocr_status = info["status"]
+    doc.ocr_enc = encrypt_json(
+        {"nids": info["nids"], "dobs": info["dobs"]}, aad=str(app.id).encode()
+    )
+
+
+def nid_check(db: Session, app: Applicant, pii: dict) -> dict:
+    """Compare what OCR read from the NID copy with the entered NID/DOB. Flags only, never the values."""
+    doc = db.scalar(
+        select(ApplicationDocument).where(
+            ApplicationDocument.applicant_id == app.id,
+            ApplicationDocument.doc_type == "nid_copy",
+        )
+    )
+    if not doc:
+        return ocr_service.compare(None, None, None)
+    if doc.ocr_enc is None:  # uploaded before OCR existed
+        _store_ocr(app, doc, read_document(app, doc))
+        db.flush()
+    info = decrypt_json(doc.ocr_enc, aad=str(app.id).encode())
+    info["status"] = doc.ocr_status
+    return ocr_service.compare(info, pii.get("national_id"), pii.get("date_of_birth"))
 
 
 def read_document(app: Applicant, doc: ApplicationDocument) -> bytes:

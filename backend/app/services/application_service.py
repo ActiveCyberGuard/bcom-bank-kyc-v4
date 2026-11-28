@@ -14,7 +14,12 @@ from app.models.application import (
 from app.models.base import utcnow
 from app.models.user import Role, User
 from app.security.crypto import blind_index, decrypt_json, encrypt_json
-from app.services import audit_service, risk_service, screening_service
+from app.services import (
+    audit_service,
+    document_service,
+    risk_service,
+    screening_service,
+)
 from app.utils import masking
 
 PII_FIELDS = [
@@ -147,7 +152,8 @@ def submit(db: Session, actor: User, app: Applicant) -> Applicant:
         )
     }
     full = {**pii, **{k: getattr(app, k) for k in PLAIN_FIELDS}}
-    screening = screening_service.run_screening(db, app, full, docs)
+    ocr = document_service.nid_check(db, app, pii)
+    screening = screening_service.run_screening(db, app, full, docs, ocr)
     risk = risk_service.assess(db, screening)
     app.screening = screening
     app.risk_score, app.risk_level = risk["score"], risk["level"]

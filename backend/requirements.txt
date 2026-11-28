@@ -11,3 +11,9 @@ PyJWT==2.15.1
 cryptography==50.0.2
 python-multipart==0.0.33
 prometheus-client==0.26.0
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.32.0
+# The Dockerfile swaps this for opencv-python-headless of the same version (smaller, no libGL).
+opencv-python==5.1.0.95
+pypdfium2==5.15.2
+pillow==13.0.0

@@ -4,9 +4,11 @@ Usage:  DEMO_PASSWORD='<strong password>' python -m scripts.seed_demo
 Everything here is fictional. No real people, IDs, or watchlists.
 """
 
+import io
 import os
 import random
 import secrets
+from datetime import date
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -58,12 +60,51 @@ WATCHLIST = [
     ),
 ]
 
-PNG = (
-    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
-    b"\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x9a\xa0\xa0\x00\x00\x00\x00IEND\xaeB`\x82"
-)
-PDF = b"%PDF-1.4\n% synthetic demo document\n%%EOF\n"
-DOCS = {"nid_copy": PNG, "photo": PNG, "address_proof": PDF}
+
+def _png(img) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def make_documents(name: str, dob: str, nid: str, mode) -> dict[str, tuple[str, bytes]]:
+    """Synthetic NID copy (text is real, so OCR genuinely reads it), photo and address proof. DEMO only."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    font = ImageFont.load_default(size=30)
+    born = date.fromisoformat(dob)
+    if mode == "dob_mismatch":  # the card says a different birth year than the form
+        born = born.replace(year=born.year - 1, day=min(born.day, 28))
+    if mode == "blank":  # smudged, unreadable scan
+        card = Image.new("RGB", (1000, 420), "#e4e4e4")
+        ImageDraw.Draw(card).line([(0, 60), (1000, 360)], fill="#bdbdbd", width=40)
+    else:
+        card = Image.new("RGB", (1000, 420), "white")
+        d = ImageDraw.Draw(card)
+        rows = [
+            "NATIONAL ID CARD (DEMO)",
+            f"Name: {name}",
+            f"Date of Birth: {born.day:02d} {born.strftime('%b')} {born.year}",
+            f"NID No: {nid}",
+        ]
+        for i, text in enumerate(rows):
+            d.text((40, 40 + i * 80), text, fill="black", font=font)
+    photo = Image.new("RGB", (300, 360), "#cfd8e3")
+    pd = ImageDraw.Draw(photo)
+    pd.ellipse((90, 50, 210, 170), fill="#8aa0b8")
+    pd.ellipse((40, 190, 260, 420), fill="#8aa0b8")
+    bill = Image.new("RGB", (900, 400), "white")
+    ImageDraw.Draw(bill).text(
+        (40, 40), f"UTILITY BILL (DEMO)  -  {name}", fill="black", font=font
+    )
+    pdf = io.BytesIO()
+    bill.save(pdf, "PDF")
+    return {
+        "nid_copy": ("nid.png", _png(card)),
+        "photo": ("photo.png", _png(photo)),
+        "address_proof": ("bill.pdf", pdf.getvalue()),
+    }
+
 
 BASE = dict(
     gender="male",
@@ -83,7 +124,7 @@ BASE = dict(
     email=None,
 )
 
-# (name, dob, nid, overrides, docs?, final action)
+# (name, dob, nid, overrides, docs: True | False | 'dob_mismatch' | 'blank', final action)
 APPLICANTS = [
     (
         "Ayesha Siddiqua",
@@ -233,6 +274,27 @@ APPLICANTS = [
         True,
         "draft",
     ),
+    (  # NID copy shows a different birth year than typed -> OCR mismatch -> Compliance
+        "Imtiaz Karim",
+        "1989-07-21",
+        "1989072100015",
+        dict(occupation="Accountant", monthly_income=72000),
+        "dob_mismatch",
+        None,
+    ),
+    (  # smudged scan nobody can read -> OCR unverified -> Compliance
+        "Lutfa Begum",
+        "1993-10-09",
+        "1993100900016",
+        dict(
+            gender="female",
+            occupation="Shopkeeper",
+            source_of_funds="business",
+            monthly_income=60000,
+        ),
+        "blank",
+        None,
+    ),
 ]
 
 
@@ -292,10 +354,8 @@ def seed_applicants(db, users: dict) -> int:
             app.status = app.status  # duplicate NID of applicant #2 is intentional
         db.flush()
         if docs:
-            for t, content in DOCS.items():
-                document_service.save_document(
-                    db, app, t, f"{t}.{'pdf' if content is PDF else 'png'}", content
-                )
+            for t, (fname, content) in make_documents(name, dob, nid, docs).items():
+                document_service.save_document(db, app, t, fname, content)
         db.commit()
         if final != "draft":
             svc.submit(db, officer, app)

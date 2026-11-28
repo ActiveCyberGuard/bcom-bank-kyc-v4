@@ -29,6 +29,19 @@ def fresh_db():
     yield
 
 
+@pytest.fixture(autouse=True)
+def fake_ocr(monkeypatch):
+    """Fast, deterministic OCR: the 'document' carries its own text after an OCRTEXT marker.
+    A file without the marker is 'unreadable'. Real-engine tests re-enable the real function."""
+    from app.services import ocr_service
+
+    def fake(data, content_type):
+        marker = b"\nOCRTEXT:"
+        return data.split(marker, 1)[1].decode() if marker in data else ""
+
+    monkeypatch.setattr(ocr_service, "extract_text", fake)
+
+
 @pytest.fixture
 def client():
     return TestClient(app)

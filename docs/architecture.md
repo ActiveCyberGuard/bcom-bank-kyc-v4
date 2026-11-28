@@ -42,3 +42,23 @@ flowchart LR
 ## Data model (summary)
 
 `users` · `revoked_tokens` · `applicants` (encrypted PII blob + non-sensitive columns) · `application_documents` · `status_history` · `accounts` · `watchlist_entries` (mock) · `risk_rules` · `audit_logs`.
+
+## OCR service
+
+`backend/app/services/ocr_service.py` reads the NID number and date of birth from the uploaded NID copy and compares them with the
+form. It runs inside the backend container (no external call), writes only encrypted results, and feeds the screening engine
+(`document_ocr` check) and the risk engine (`doc_mismatch`, `doc_unverified`). The OCR packages add about 300 MB to the Python
+environment (about 175 MB in the Docker image, which uses headless OpenCV).
+
+## Role-based dashboards
+
+Each role's counts come from its own scope, computed in `dashboard_service.py`:
+
+| Role | Cards describe |
+|---|---|
+| Officer | applications I created (drafts, in progress, approved, rejected, high risk) |
+| Reviewer | my review queue, approved/rejected **by me**, escalated by me |
+| Compliance | cases that reached Compliance, critical, document-check flags, approved/rejected by me |
+| Admin | bank-wide submitted applications. The DevSecOps pipeline panel is **Admin-only** |
+
+Every card links to a list with the same filter, and a test asserts that the card number equals the list size.

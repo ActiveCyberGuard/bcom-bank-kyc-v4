@@ -18,3 +18,9 @@ export interface AppDetail extends AppRow {
 }
 export interface Page<T> { items: T[]; total: number; page: number; page_size: number }
 export interface AuditRow { id: number; timestamp: string; user_id: string | null; username: string; user_role: string; action: string; application_id: string | null; result: string; ip_address: string | null; details: Record<string, unknown>; entry_hash: string }
+export interface OcrResult {
+  result: "match" | "mismatch" | "unverified" | "missing";
+  mismatched: string[]; unread: string[];
+  nid_found: boolean; dob_found: boolean; nid_match: boolean | null; dob_match: boolean | null;
+}
+export interface Kpi { key: string; label: string; value: number; hint: string; link: string }

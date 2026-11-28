@@ -46,3 +46,24 @@ Running `pip-audit` and `npm audit` on the first version found known CVEs in `st
 * Screening uses a mock watchlist and fuzzy name matching, which is illustrative, not a compliance product.
 * TLS is *ready* (documented block in `gateway.conf`) but certificates are environment-specific.
 * GitHub Actions are pinned to major versions; for strict supply-chain posture pin to commit SHAs.
+
+## Document OCR cross-check (NID number and date of birth)
+
+The NID copy (PNG, JPG or PDF) is read automatically and compared with what the officer typed. Mismatch or unreadable
+document: the application is **marked, scored (`doc_mismatch` 60, `doc_unverified` 30) and routed to Compliance** for a manual check.
+
+| Concern | Control | Verified by |
+|---|---|---|
+| Data leaving the system | OCR runs **locally** (RapidOCR/ONNX + pdfium); no cloud OCR API | OCR run with all network access disabled and an unwritable home directory |
+| PII in OCR output | extracted NID/DOB stored **AES-GCM encrypted** (`ocr_enc`); screening JSON and audit log hold flags only, never the values | `test_no_personal_values_leak_into_stored_screening`, `test_ocr_result_is_encrypted_at_rest` |
+| Malicious / huge images | 25 MP limit before decoding (decompression-bomb guard), downscale to 2400 px, 5 MB upload cap | `test_real_engine_survives_blank_and_oversized_images` |
+| Malicious PDF | content-sniffed first, only 2 pages processed, pdfium calls serialized, runs in the non-root read-only container | corrupt-PDF test |
+| CPU exhaustion | at most 2 concurrent OCR jobs; OCR runs in a worker thread, not the event loop | design |
+| Engine missing or crashing | **fails safe**: status `ERROR` becomes `doc_unverified` and the case goes to Compliance, never a silent pass | `extract_identity` error path |
+| False "match" | label-aware date parsing: dates beside "Date of Birth" only, issue/expiry dates are never borrowed; 13-digit and 17-digit NIDs compared correctly | `test_birth_label_beats_other_dates` (this caught a real bug during development) |
+| Admin visibility | document-check is available to the owning officer, Reviewer and Compliance only (Admin gets 403) | `test_document_check_permissions` |
+
+**Limitations (state them in the viva):** accuracy depends on scan quality; the engine reads English/Latin digits, so Bangla-only
+printed fields are not understood (Bangla *digits* are converted); a skilled forger who prints the correct NID on a fake card
+passes OCR, which is why OCR only *adds* a check and a human still decides; tested on synthetic cards, not real photos with glare.
+Ambiguous numeric dates are read day-first (Bangladesh convention).

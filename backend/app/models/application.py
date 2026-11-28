@@ -82,6 +82,9 @@ class ApplicationDocument(Base):
     uploaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )
+    # OCR of the national ID copy. ocr_enc holds the extracted NID/DOB, AES-GCM encrypted (it is PII).
+    ocr_status: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    ocr_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class StatusHistory(Base):

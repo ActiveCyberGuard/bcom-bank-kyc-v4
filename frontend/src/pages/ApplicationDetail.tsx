@@ -2,11 +2,12 @@ import { ArrowRight, Eye, EyeOff, FileText, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useToast } from "../components/Toast";
+import { OcrBanner } from "../components/OcrBanner";
 import { Badge, Button, Card, CheckBadge, ErrorState, Field, Modal, PageHeader, RiskBadge, Skeleton, StatusBadge, Textarea, cn } from "../components/ui";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
 import { api } from "../services/api";
-import type { AppDetail } from "../types";
+import type { AppDetail, OcrResult } from "../types";
 import { bdt, bytes, fmtDateTime, label } from "../utils/format";
 
 const TABS = ["Profile", "Screening", "Risk", "Documents", "History"] as const;
@@ -28,6 +29,11 @@ function DocViewer({ refId, doc }: { refId: string; doc: AppDetail["documents"][
       {!url ? <Skeleton className="h-full w-full" /> : doc.content_type.startsWith("image/") ? <img src={url} alt={doc.name} className="max-h-full max-w-full object-contain" /> : <a href={url} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-2 text-royal-600"><FileText className="h-9 w-9" /><span className="text-sm font-semibold">Open PDF</span></a>}</div>
       <div className="p-3 text-sm"><div className="font-semibold">{DOC_LABEL[doc.doc_type]}</div><div className="truncate text-xs text-slate-400">{doc.name} · {bytes(doc.size)}</div></div></Card>
   );
+}
+
+function DocCheck({ refId }: { refId: string }) {
+  const { data } = useAsync(() => api.get<OcrResult>(`/api/v1/applications/${refId}/document-check`), [refId]);
+  return data ? <OcrBanner ocr={data} reviewer /> : null;
 }
 
 export default function ApplicationDetail() {
@@ -110,7 +116,7 @@ export default function ApplicationDetail() {
             {a.risk_factors?.length ? <ul className="space-y-3">{a.risk_factors.map((f) => (<li key={f.key} className="flex items-start justify-between gap-4 rounded-xl bg-slate-50 p-3.5 dark:bg-white/5"><div><div className="text-sm font-semibold">{f.label}</div><div className="text-xs text-slate-500">{f.explanation}</div></div><Badge tone="red">+{f.points}</Badge></li>))}</ul>
               : <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">No risk factors triggered. This is a normal verified application.</p>}</Card></div>))}
 
-      {tab === "Documents" && (a.documents.length === 0 ? <Card className="p-8 text-center text-sm text-slate-400">No documents uploaded.</Card> : <div className="grid gap-4 sm:grid-cols-3">{a.documents.map((d) => <DocViewer key={d.id} refId={ref} doc={d} />)}</div>)}
+      {tab === "Documents" && (a.documents.length === 0 ? <Card className="p-8 text-center text-sm text-slate-400">No documents uploaded.</Card> : <><DocCheck refId={ref} /><div className="mt-5 grid gap-4 sm:grid-cols-3">{a.documents.map((d) => <DocViewer key={d.id} refId={ref} doc={d} />)}</div></>)}
 
       {tab === "History" && (
         <Card className="p-6"><ol className="relative space-y-6 border-l-2 border-slate-200 pl-6 dark:border-white/10">{a.history.map((h, i) => (

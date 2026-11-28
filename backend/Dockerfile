@@ -6,6 +6,11 @@ WORKDIR /build
 RUN python -m venv /opt/venv
 COPY requirements.txt .
 RUN /opt/venv/bin/pip install -r requirements.txt
+# OCR needs OpenCV, but the full wheel bundles GUI/video libraries (+115 MB, needs libGL). A server never opens
+# a window, so swap in the headless build of the SAME version that requirements.txt pins.
+RUN V="$(sed -n 's/^opencv-python==//p' requirements.txt)" \
+ && /opt/venv/bin/pip uninstall -y opencv-python \
+ && /opt/venv/bin/pip install --no-deps "opencv-python-headless==$V"
 
 # ---- runtime stage: no compilers, non-root, minimal surface ---------------
 FROM python:3.12.8-slim

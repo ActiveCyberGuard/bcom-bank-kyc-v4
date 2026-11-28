@@ -1,3 +1,5 @@
+from datetime import date
+
 from app.models.screening import WatchlistEntry
 
 PNG = (
@@ -50,16 +52,38 @@ def watchlist(db):
     db.commit()
 
 
-def make_app(client, h, docs=True, **over):
-    r = client.post("/api/v1/applications", headers=h, json={**GOOD, **over})
+def doc_text(nid, dob_iso):
+    d = date.fromisoformat(dob_iso)
+    return f"Name: Demo Person\nDate of Birth: {d.day:02d} {d.strftime('%b')} {d.year}\nNID No: {nid}"
+
+
+def nid_doc(text):
+    """A valid PNG whose OCR text (for the fake engine) is `text`."""
+    return PNG + b"\nOCRTEXT:" + text.encode()
+
+
+def make_app(client, h, docs=True, ocr=None, **over):
+    """ocr=None: NID copy matches typed values; ocr='' unreadable; ocr='text' literal; ocr={'nid':..,'dob':..} overrides."""
+    typed = {**GOOD, **over}
+    r = client.post("/api/v1/applications", headers=h, json=typed)
     assert r.status_code == 201, r.text
     ref = r.json()["ref"]
     if docs:
-        for t, (content, name) in {
-            "nid_copy": (PNG, "n.png"),
+        if ocr is None:
+            text = doc_text(typed["national_id"], typed["date_of_birth"])
+        elif isinstance(ocr, dict):
+            text = doc_text(
+                ocr.get("nid", typed["national_id"]),
+                ocr.get("dob", typed["date_of_birth"]),
+            )
+        else:
+            text = ocr
+        files = {
+            "nid_copy": (nid_doc(text), "n.png"),
             "photo": (PNG, "p.png"),
             "address_proof": (PDF, "a.pdf"),
-        }.items():
+        }
+        for t, (content, name) in files.items():
             u = client.post(
                 f"/api/v1/applications/{ref}/documents",
                 headers=h,

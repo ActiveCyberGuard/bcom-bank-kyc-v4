@@ -1,28 +1,75 @@
-import { AlertTriangle, CheckCircle2, Clock, FileText, PlusCircle, ShieldAlert, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, FileSearch, FileText, GitBranch, PencilLine, PlusCircle, Send, ShieldAlert, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Button, Card, ErrorState, PageHeader, RiskBadge, Skeleton, StatusBadge } from "../components/ui";
+import { Badge, Button, Card, ErrorState, PageHeader, RiskBadge, Skeleton, StatusBadge, cn } from "../components/ui";
 import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
 import { api } from "../services/api";
-import type { AppRow } from "../types";
+import type { AppRow, Kpi } from "../types";
 import { fmtDateTime, label } from "../utils/format";
 
 interface Stats {
-  total: number; pending: number; approved: number; rejected: number; high_risk: number; awaiting_compliance: number; drafts: number;
+  scope_note: string; kpis: Kpi[]; drafts: number;
   risk_distribution: Record<string, number>; weekly: { label: string; count: number }[]; monthly: { label: string; count: number }[];
   processing: { decided: number; avg_hours_to_decision: number | null; approval_rate: number | null };
   recent_applications: AppRow[]; recent_audit?: { id: number; timestamp: string; username: string; action: string; result: string; application_id: string | null }[];
 }
 const RISK_COLORS: Record<string, string> = { low: "#10b981", medium: "#f59e0b", high: "#ef4444" };
 
-function Kpi({ icon: Icon, title, value, tone, to }: { icon: typeof Clock; title: string; value: number; tone: string; to: string }) {
+const GREEN = "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10", RED = "bg-red-50 text-red-600 dark:bg-red-500/10", AMBER = "bg-amber-50 text-amber-600 dark:bg-amber-500/10";
+const BLUE = "bg-royal-50 text-royal-600 dark:bg-royal-500/15", VIOLET = "bg-violet-50 text-violet-600 dark:bg-violet-500/10", ORANGE = "bg-orange-50 text-orange-600 dark:bg-orange-500/10";
+const LOOK: Record<string, { icon: typeof Clock; tone: string }> = {
+  total: { icon: FileText, tone: BLUE }, cases: { icon: FileText, tone: BLUE }, drafts: { icon: PencilLine, tone: "bg-slate-100 text-slate-500 dark:bg-white/10" },
+  pending: { icon: Clock, tone: AMBER }, awaiting: { icon: Clock, tone: AMBER }, medium_queue: { icon: Clock, tone: AMBER },
+  approved: { icon: CheckCircle2, tone: GREEN }, approved_me: { icon: CheckCircle2, tone: GREEN },
+  rejected: { icon: XCircle, tone: RED }, rejected_me: { icon: XCircle, tone: RED },
+  high_risk: { icon: AlertTriangle, tone: ORANGE }, critical: { icon: AlertTriangle, tone: ORANGE },
+  awaiting_compliance: { icon: ShieldAlert, tone: VIOLET }, escalated_me: { icon: Send, tone: VIOLET }, handled: { icon: CheckCircle2, tone: BLUE },
+  doc_flags: { icon: FileSearch, tone: ORANGE },
+};
+
+function KpiCard({ k }: { k: Kpi }) {
+  const look = LOOK[k.key] ?? { icon: FileText, tone: BLUE };
   return (
-    <Link to={to}><Card className="group p-5 transition hover:-translate-y-0.5 hover:shadow-glow">
-      <div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-500">{title}</span><span className={`rounded-xl p-2 ${tone}`}><Icon className="h-4 w-4" /></span></div>
-      <div className="mt-3 text-3xl font-bold tracking-tight text-navy-900 dark:text-white">{value}</div>
+    <Link to={k.link}><Card className="group h-full p-5 transition hover:-translate-y-0.5 hover:shadow-glow">
+      <div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-500">{k.label}</span><span className={cn("rounded-xl p-2", look.tone)}><look.icon className="h-4 w-4" /></span></div>
+      <div className="mt-3 text-3xl font-bold tracking-tight text-navy-900 dark:text-white">{k.value}</div>
+      <div className="mt-1 text-xs text-slate-400">{k.hint}</div>
     </Card></Link>
+  );
+}
+
+type StageStatus = "success" | "failed" | "running" | "queued" | "skipped" | "not_run" | "not_configured";
+interface PipelineData { configured: boolean; error: string | null; stages: { id: number; name: string; status: StageStatus }[]; run: null | { number: number; branch: string; status: string; url: string } }
+const DOT: Record<StageStatus, string> = { success: "bg-emerald-500", failed: "bg-red-500", running: "bg-royal-500 animate-pulse", queued: "bg-royal-300 animate-pulse", skipped: "bg-slate-300", not_run: "bg-slate-200 dark:bg-white/15", not_configured: "bg-slate-200 dark:bg-white/15" };
+
+/** Admin-only: compact pipeline strip. The full view lives at /pipeline. */
+function PipelineSummary() {
+  const { data, error } = useAsync(() => api.get<PipelineData>("/api/v1/system/pipeline"), []);
+  const failed = data?.stages.find((s) => s.status === "failed");
+  return (
+    <Card className="p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 font-semibold"><GitBranch className="h-4 w-4 text-royal-500" />DevSecOps pipeline</h3>
+        <div className="flex items-center gap-3 text-sm">
+          {data?.run && <Badge tone={data.run.status === "success" ? "green" : data.run.status === "failed" ? "red" : "blue"}>Run #{data.run.number} · {data.run.branch}</Badge>}
+          <Link to="/pipeline" className="font-semibold text-royal-600">Open pipeline</Link>
+        </div>
+      </div>
+      {error ? <p className="text-sm text-red-600">{error}</p> : !data ? <Skeleton className="h-10" /> : (
+        <>
+          <ol className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-11" aria-label="Pipeline stages">
+            {data.stages.map((s) => (
+              <li key={s.id} title={`${s.name}: ${label(s.status)}`} className="rounded-xl border border-slate-200 p-2 text-center dark:border-white/10">
+                <span className={cn("mx-auto mb-1 block h-2.5 w-2.5 rounded-full", DOT[s.status])} /><span className="text-[11px] font-bold text-slate-500">S{s.id}</span>
+              </li>))}
+          </ol>
+          <p className={cn("mt-3 text-xs", failed ? "font-semibold text-red-600" : "text-slate-400")}>
+            {failed ? `Stage S${failed.id} (${failed.name}) failed. Deployment is blocked.` : data.configured ? "Live from GitHub Actions." : "Not connected: set GITHUB_REPOSITORY in the backend environment."}
+          </p>
+        </>)}
+    </Card>
   );
 }
 
@@ -40,20 +87,14 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title={`Good day, ${user?.full_name.split(" ")[0]}`} subtitle="Here is what is happening across onboarding today."
+      <PageHeader title={`Good day, ${user?.full_name.split(" ")[0]}`} subtitle={data ? `Showing: ${data.scope_note}.` : "Loading your numbers…"}
         actions={quick.map((q) => <Link key={q.to} to={q.to}><Button variant={q.to === quick[0].to ? "primary" : "secondary"}><q.icon className="h-4 w-4" />{q.text}</Button></Link>)} />
       {error ? <Card><ErrorState message={error} onRetry={reload} /></Card> : loading || !data ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-28" />)}</div>
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Kpi icon={FileText} title="Total applications" value={data.total} tone="bg-royal-50 text-royal-600 dark:bg-royal-500/15" to="/applications" />
-            <Kpi icon={Clock} title="Pending" value={data.pending} tone="bg-amber-50 text-amber-600 dark:bg-amber-500/10" to="/applications" />
-            <Kpi icon={CheckCircle2} title="Approved" value={data.approved} tone="bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10" to="/applications" />
-            <Kpi icon={XCircle} title="Rejected" value={data.rejected} tone="bg-red-50 text-red-600 dark:bg-red-500/10" to="/applications" />
-            <Kpi icon={AlertTriangle} title="High risk" value={data.high_risk} tone="bg-orange-50 text-orange-600 dark:bg-orange-500/10" to="/applications" />
-            <Kpi icon={ShieldAlert} title="Awaiting compliance" value={data.awaiting_compliance} tone="bg-violet-50 text-violet-600 dark:bg-violet-500/10" to="/applications" />
-          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.kpis.map((k) => <KpiCard key={k.key} k={k} />)}</div>
+          {user!.role === "admin" && <PipelineSummary />}
           <div className="grid gap-6 lg:grid-cols-3">
             <Card className="p-5 lg:col-span-2">
               <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Application trend</h3>
@@ -81,9 +122,9 @@ export default function Dashboard() {
                 <div className="flex justify-between"><dt className="text-slate-500">Decisions made</dt><dd className="font-semibold">{data.processing.decided}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">Avg. time to decision</dt><dd className="font-semibold">{data.processing.avg_hours_to_decision != null ? `${data.processing.avg_hours_to_decision} h` : "—"}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">Approval rate</dt><dd className="font-semibold">{data.processing.approval_rate != null ? `${data.processing.approval_rate}%` : "—"}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">Drafts in progress</dt><dd className="font-semibold">{data.drafts}</dd></div></dl></Card>
+                {user!.role === "officer" && <div className="flex justify-between"><dt className="text-slate-500">Drafts in progress</dt><dd className="font-semibold">{data.drafts}</dd></div>}</dl></Card>
             <Card className="p-5 lg:col-span-2"><h3 className="mb-3 font-semibold">Recent applications</h3>
-              <div className="divide-y divide-slate-100 dark:divide-white/10">{data.recent_applications.length === 0 && <p className="py-6 text-center text-sm text-slate-400">No applications yet</p>}
+              <div className="divide-y divide-slate-100 dark:divide-white/10">{data.recent_applications.length === 0 && <p className="py-6 text-center text-sm text-slate-400">No applications in your scope yet</p>}
                 {data.recent_applications.map((a) => (
                   <Link key={a.id} to={`/applications/${a.ref}`} className="flex items-center justify-between gap-3 py-3 hover:opacity-80">
                     <div><div className="text-sm font-semibold text-navy-900 dark:text-white">{a.full_name ?? "Untitled draft"}</div><div className="text-xs text-slate-400">{a.ref} · {fmtDateTime(a.created_at)}</div></div>

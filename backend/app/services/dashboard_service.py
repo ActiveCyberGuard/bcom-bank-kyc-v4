@@ -1,18 +1,250 @@
+"""Role-aware dashboard numbers. Every role sees counts that mean something for its own job:
+
+officer     the applications I created
+reviewer    my review queue + decisions I made + cases I escalated
+compliance  every case that reached Compliance + decisions I made
+admin       bank-wide, submitted applications (drafts are private to their officer)
+"""
+
 from collections import Counter
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models.application import Applicant, AppStatus
+from app.models.application import Applicant, AppStatus, StatusHistory
 from app.models.base import as_utc, utcnow
-from app.models.user import User
+from app.models.user import Role, User
 from app.services.application_service import serialize, visible_to
+
+PENDING = (
+    AppStatus.SUBMITTED,
+    AppStatus.KYC_SCREENING,
+    AppStatus.PENDING_REVIEW,
+    AppStatus.PENDING_COMPLIANCE,
+)
+DOC_FLAGS = {"doc_mismatch", "doc_unverified"}
+
+
+def _escalated_ids(user: User):
+    return select(StatusHistory.applicant_id).where(
+        StatusHistory.actor_username == user.username,
+        StatusHistory.from_status == AppStatus.PENDING_REVIEW,
+        StatusHistory.to_status == AppStatus.PENDING_COMPLIANCE,
+    )
+
+
+def _scope(db: Session, user: User) -> tuple[list[Applicant], str]:
+    if user.role == Role.OFFICER.value:
+        cond, note = Applicant.created_by == user.id, "Your applications"
+    elif user.role == Role.REVIEWER.value:
+        cond = or_(
+            Applicant.status == AppStatus.PENDING_REVIEW,
+            Applicant.decided_by == user.id,
+            Applicant.id.in_(_escalated_ids(user)),
+        )
+        note = "The review queue, your decisions and cases you escalated"
+    elif user.role == Role.COMPLIANCE.value:
+        cond = Applicant.id.in_(
+            select(StatusHistory.applicant_id).where(
+                StatusHistory.to_status == AppStatus.PENDING_COMPLIANCE
+            )
+        )
+        note = "Every case that reached Compliance"
+    else:
+        cond, note = visible_to(user), "Bank-wide, all submitted applications"
+    return list(db.scalars(select(Applicant).where(cond))), note
+
+
+def _k(key: str, label: str, value: int, hint: str, link: str) -> dict:
+    return {"key": key, "label": label, "value": value, "hint": hint, "link": link}
+
+
+def _kpis(db: Session, user: User, rows: list[Applicant]) -> list[dict]:
+    n = lambda pred: sum(1 for r in rows if pred(r))  # noqa: E731
+    mine = lambda r: r.decided_by == user.id  # noqa: E731
+    if user.role == Role.OFFICER.value:
+        return [
+            _k(
+                "total",
+                "My applications",
+                len(rows),
+                "Everything you created",
+                "/applications",
+            ),
+            _k(
+                "drafts",
+                "Drafts",
+                n(lambda r: r.status == AppStatus.DRAFT),
+                "Not yet submitted",
+                "/applications?status=DRAFT",
+            ),
+            _k(
+                "pending",
+                "In progress",
+                n(lambda r: r.status in PENDING),
+                "Waiting for review or compliance",
+                "/applications?status=PENDING_REVIEW,PENDING_COMPLIANCE",
+            ),
+            _k(
+                "approved",
+                "Approved",
+                n(lambda r: r.status == AppStatus.APPROVED),
+                "Accounts opened",
+                "/applications?status=APPROVED",
+            ),
+            _k(
+                "rejected",
+                "Rejected",
+                n(lambda r: r.status == AppStatus.REJECTED),
+                "Declined",
+                "/applications?status=REJECTED",
+            ),
+            _k(
+                "high_risk",
+                "High risk",
+                n(lambda r: r.risk_level == "high"),
+                "Routed to Compliance",
+                "/applications?risk_level=high",
+            ),
+        ]
+    if user.role == Role.REVIEWER.value:
+        esc = len(set(db.scalars(_escalated_ids(user))))
+        approved = n(lambda r: r.status == AppStatus.APPROVED and mine(r))
+        rejected = n(lambda r: r.status == AppStatus.REJECTED and mine(r))
+        return [
+            _k(
+                "awaiting",
+                "Awaiting my review",
+                n(lambda r: r.status == AppStatus.PENDING_REVIEW),
+                "Your queue",
+                "/review",
+            ),
+            _k(
+                "approved_me",
+                "Approved by me",
+                approved,
+                "Your approvals",
+                "/applications?status=APPROVED&decided=me",
+            ),
+            _k(
+                "rejected_me",
+                "Rejected by me",
+                rejected,
+                "Your rejections",
+                "/applications?status=REJECTED&decided=me",
+            ),
+            _k(
+                "escalated_me",
+                "Escalated by me",
+                esc,
+                "Sent to Compliance",
+                "/applications?escalated=me",
+            ),
+            _k(
+                "medium_queue",
+                "Medium risk in queue",
+                n(
+                    lambda r: r.status == AppStatus.PENDING_REVIEW
+                    and r.risk_level == "medium"
+                ),
+                "Needs closer look",
+                "/applications?status=PENDING_REVIEW&risk_level=medium",
+            ),
+            _k(
+                "handled",
+                "Handled by me",
+                approved + rejected + esc,
+                "Approved, rejected or escalated",
+                "/applications?decided=me",
+            ),
+        ]
+    if user.role == Role.COMPLIANCE.value:
+        pc = lambda r: r.status == AppStatus.PENDING_COMPLIANCE  # noqa: E731
+        return [
+            _k("awaiting", "Awaiting compliance", n(pc), "Your queue", "/compliance"),
+            _k(
+                "critical",
+                "Critical pending",
+                n(lambda r: pc(r) and r.risk_critical),
+                "Sanctions match or ineligible",
+                "/compliance",
+            ),
+            _k(
+                "doc_flags",
+                "Document checks",
+                n(
+                    lambda r: pc(r)
+                    and any(f["key"] in DOC_FLAGS for f in (r.risk_factors or []))
+                ),
+                "OCR mismatch or unreadable NID copy",
+                "/compliance",
+            ),
+            _k(
+                "approved_me",
+                "Approved by me",
+                n(lambda r: r.status == AppStatus.APPROVED and mine(r)),
+                "Your approvals",
+                "/applications?status=APPROVED&decided=me",
+            ),
+            _k(
+                "rejected_me",
+                "Rejected by me",
+                n(lambda r: r.status == AppStatus.REJECTED and mine(r)),
+                "Your rejections",
+                "/applications?status=REJECTED&decided=me",
+            ),
+            _k(
+                "cases",
+                "Cases reached Compliance",
+                len(rows),
+                "All time",
+                "/applications",
+            ),
+        ]
+    return [
+        _k("total", "Submitted applications", len(rows), "Bank-wide", "/applications"),
+        _k(
+            "pending",
+            "Pending",
+            n(lambda r: r.status in PENDING),
+            "Review and compliance queues",
+            "/applications?status=PENDING_REVIEW,PENDING_COMPLIANCE",
+        ),
+        _k(
+            "approved",
+            "Approved",
+            n(lambda r: r.status == AppStatus.APPROVED),
+            "Accounts opened",
+            "/applications?status=APPROVED",
+        ),
+        _k(
+            "rejected",
+            "Rejected",
+            n(lambda r: r.status == AppStatus.REJECTED),
+            "Declined",
+            "/applications?status=REJECTED",
+        ),
+        _k(
+            "high_risk",
+            "High risk",
+            n(lambda r: r.risk_level == "high"),
+            "All high-risk cases",
+            "/applications?risk_level=high",
+        ),
+        _k(
+            "awaiting_compliance",
+            "Awaiting compliance",
+            n(lambda r: r.status == AppStatus.PENDING_COMPLIANCE),
+            "Open compliance cases",
+            "/applications?status=PENDING_COMPLIANCE",
+        ),
+    ]
 
 
 def stats(db: Session, user: User) -> dict:
     # Aggregated in Python: fine at demo scale; move to SQL GROUP BY for large volumes.
-    rows = db.scalars(select(Applicant).where(visible_to(user))).all()
+    rows, scope_note = _scope(db, user)
     by_status = Counter(r.status for r in rows)
     now = utcnow()
 
@@ -60,9 +292,10 @@ def stats(db: Session, user: User) -> dict:
     screened = [r for r in rows if r.risk_level]
     recent = sorted(rows, key=lambda r: as_utc(r.created_at), reverse=True)[:6]
     return {
+        "scope_note": scope_note,
+        "kpis": _kpis(db, user, rows),
         "total": len(rows),
-        "pending": by_status[AppStatus.PENDING_REVIEW]
-        + by_status[AppStatus.PENDING_COMPLIANCE],
+        "pending": sum(by_status[s] for s in PENDING),
         "approved": by_status[AppStatus.APPROVED],
         "rejected": by_status[AppStatus.REJECTED],
         "drafts": by_status[AppStatus.DRAFT],

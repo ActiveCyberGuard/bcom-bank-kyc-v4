@@ -121,7 +121,7 @@ def test_document_download_roundtrip_and_access(client, auth):
     ref = make_app(client, h)
     doc = detail(client, h, ref)["documents"][0]
     r = client.get(f"/api/v1/applications/{ref}/documents/{doc['id']}", headers=h)
-    assert r.status_code == 200 and r.content in (PNG, PDF)
+    assert r.status_code == 200 and (r.content.startswith(PNG[:8]) or r.content == PDF)
     assert (
         client.get(
             f"/api/v1/applications/{ref}/documents/{doc['id']}", headers=auth("admin")

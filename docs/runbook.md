@@ -49,3 +49,13 @@ Without Docker, use SQLite as in the root `README.md`.
 ## Monitoring
 
 `/metrics` (internal only): `bcom_http_requests_total`, `bcom_http_request_seconds`. Grafana dashboard "BCom Digital KYC - API" shows rate, p95 latency, 5xx and 401/403/429. Logs are JSON on stdout (`docker compose logs backend`).
+
+## OCR operations
+
+| Symptom | Cause / action |
+|---|---|
+| Every new application lands in Compliance with "document could not be verified" | OCR engine unavailable or failing. Check `docker compose logs backend`; verify `rapidocr-onnxruntime` is installed (`pip list`). The system fails safe on purpose |
+| First upload after start is slow | the OCR model loads on first use (about 1-2 s); later reads take about 1.5 s per image |
+| Backend memory grows | the OCR engine needs roughly 0.5-1 GB RAM; give the container at least 1 GB |
+| `pip install` fails on `rapidocr-onnxruntime` | it supports Python 3.8 to 3.12. Use Python 3.11 or 3.12, not 3.13 |
+| Old applications have no OCR data | they are checked lazily on the next document-check or submission |

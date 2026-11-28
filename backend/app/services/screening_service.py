@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.application import Applicant
 from app.models.screening import WatchlistEntry
 from app.security.crypto import blind_index
+from app.services import ocr_service
 
 PASSED, POTENTIAL, FLAGGED, MANUAL = (
     "PASSED",
@@ -112,7 +113,9 @@ def _watchlist(db: Session, list_type: str, pii: dict) -> tuple[str, str, str | 
     return PASSED, f"No match in mock {list_type} dataset", None
 
 
-def run_screening(db: Session, app: Applicant, pii: dict, doc_types: set[str]) -> dict:
+def run_screening(
+    db: Session, app: Applicant, pii: dict, doc_types: set[str], ocr: dict | None = None
+) -> dict:
     checks: list[dict] = []
 
     for lt, label, prefix in (
@@ -222,6 +225,48 @@ def run_screening(db: Session, app: Applicant, pii: dict, doc_types: set[str]) -
             "missing_info" if missing else None,
         )
     )
+
+    v = ocr_service.verdict(ocr or {"ocr_status": "MISSING"})
+    if v["result"] == "missing":
+        checks.append(
+            _check(
+                "document_ocr",
+                "Document OCR cross-check",
+                MANUAL,
+                "No national ID document to cross-check",
+            )
+        )
+    elif v["result"] == "match":
+        checks.append(
+            _check(
+                "document_ocr",
+                "Document OCR cross-check",
+                PASSED,
+                "National ID number and date of birth on the document match the entered values",
+            )
+        )
+    elif v["result"] == "mismatch":
+        checks.append(
+            _check(
+                "document_ocr",
+                "Document OCR cross-check",
+                FLAGGED,
+                f"The {' and '.join(v['mismatched'])} on the uploaded document does not match the entered value. "
+                "Manual document check by Compliance required",
+                "doc_mismatch",
+            )
+        )
+    else:
+        checks.append(
+            _check(
+                "document_ocr",
+                "Document OCR cross-check",
+                MANUAL,
+                f"Could not read the {' and '.join(v['unread'])} from the document (blurry, cropped or unsupported "
+                "layout). Manual document check by Compliance required",
+                "doc_unverified",
+            )
+        )
 
     income = pii.get("monthly_income") or 0
     occ = (pii.get("occupation") or "").lower()

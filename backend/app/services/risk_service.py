@@ -30,6 +30,16 @@ DEFAULT_RULES = {
     ),
     "invalid_nid": ("Invalid national ID", 30, "ID missing or wrong format"),
     "missing_info": ("Missing information", 25, "Required fields or documents absent"),
+    "doc_mismatch": (
+        "Document does not match entered data",
+        60,
+        "OCR: NID number or date of birth on the uploaded NID copy differs from what was typed",
+    ),
+    "doc_unverified": (
+        "Document could not be verified",
+        30,
+        "OCR could not read the NID number or date of birth from the NID copy",
+    ),
     "underage": ("Below minimum age", 100, "Applicant is not eligible"),
     "threshold_medium": ("Medium risk threshold", 25, "Score at or above → Medium"),
     "threshold_high": ("High risk threshold", 60, "Score at or above → High"),
@@ -40,6 +50,8 @@ COMPLIANCE_FACTORS = {
     "sanctions_potential",
     "pep_match",
     "pep_potential",
+    "doc_mismatch",
+    "doc_unverified",
 }
 
 

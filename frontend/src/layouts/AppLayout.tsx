@@ -1,6 +1,6 @@
-import { Activity, ClipboardCheck, GitBranch, LayoutDashboard, LogOut, Menu, Moon, PlusCircle, ScrollText, ShieldAlert, Sliders, Sun, Users as UsersIcon, FileText, X } from "lucide-react";
+import { Activity, ArrowLeft, ClipboardCheck, GitBranch, LayoutDashboard, LogOut, Menu, Moon, PlusCircle, ScrollText, ShieldAlert, Sliders, Sun, Users as UsersIcon, FileText, X } from "lucide-react";
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
 import { Badge, cn } from "../components/ui";
 import { useAuth } from "../hooks/useAuth";
@@ -18,8 +18,22 @@ const NAV: { to: string; text: string; icon: typeof Menu; roles?: Role[] }[] = [
   { to: "/risk-rules", text: "Risk Rules", icon: Sliders, roles: ["admin", "compliance"] },
   { to: "/users", text: "User Admin", icon: UsersIcon, roles: ["admin"] },
   { to: "/system", text: "System Health", icon: Activity, roles: ["admin"] },
-  { to: "/pipeline", text: "DevSecOps Pipeline", icon: GitBranch, roles: ["admin", "compliance"] },
+  { to: "/pipeline", text: "DevSecOps Pipeline", icon: GitBranch, roles: ["admin"] },
 ];
+
+function BackButton() {
+  const nav = useNavigate();
+  const loc = useLocation();
+  if (loc.pathname === "/") return null;                 // nothing to go back to from the dashboard
+  const canGoBack = loc.key !== "default";               // "default" = page was opened directly, no history
+  return (
+    <button onClick={() => (canGoBack ? nav(-1) : nav("/"))}
+      className="group mb-5 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-royal-300 hover:text-royal-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-royal-500/25 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:text-white">
+      <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden />
+      {canGoBack ? "Back" : "Back to dashboard"}
+    </button>
+  );
+}
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
@@ -59,7 +73,7 @@ export default function AppLayout() {
             <button onClick={logout} aria-label="Sign out" className="rounded-xl p-2 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"><LogOut className="h-5 w-5" /></button>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 animate-rise px-4 py-6 sm:px-8 sm:py-8"><Outlet /></main>
+        <main className="mx-auto w-full max-w-7xl flex-1 animate-rise px-4 py-6 sm:px-8 sm:py-8"><BackButton /><Outlet /></main>
       </div>
     </div>
   );

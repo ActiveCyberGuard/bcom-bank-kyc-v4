@@ -5,9 +5,10 @@ import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
 import { useToast } from "../components/Toast";
+import { OcrBanner } from "../components/OcrBanner";
 import { Badge, Button, Card, Field, Input, PageHeader, Select, Skeleton, cn } from "../components/ui";
 import { api } from "../services/api";
-import type { AppDetail } from "../types";
+import type { AppDetail, OcrResult } from "../types";
 import { bytes } from "../utils/format";
 
 const req = (m: string) => z.string().trim().min(2, m).max(250);
@@ -97,6 +98,12 @@ export default function Wizard() {
   const [upBusy, setUpBusy] = useState<string | null>(null);
   const [docs, setDocs] = useState<Record<string, { name: string; size: number; preview?: string }>>({});
   const [agree, setAgree] = useState(false);
+  const [ocr, setOcr] = useState<OcrResult | null>(null);
+
+  useEffect(() => {   // re-compare the NID copy with the (possibly edited) form values on the review step
+    if (step !== 5 || !ref || !docs.nid_copy) return;
+    api.get<OcrResult>(`/api/v1/applications/${ref}/document-check`).then(setOcr).catch(() => undefined);
+  }, [step, ref, docs.nid_copy]);
   const { register, trigger, getValues, reset, formState: { errors } } = useForm<Form>({ resolver: zodResolver(schema), mode: "onTouched", defaultValues: { nationality: "Bangladeshi" } });
 
   useEffect(() => {
@@ -137,7 +144,8 @@ export default function Wizard() {
     setUpBusy(type);
     try {
       const fd = new FormData(); fd.append("doc_type", type); fd.append("file", file);
-      await api.upload(`/api/v1/applications/${r}/documents`, fd);
+      const res = await api.upload<{ ocr?: OcrResult }>(`/api/v1/applications/${r}/documents`, fd);
+      if (type === "nid_copy") setOcr(res.ocr ?? null);
       setDocs((d) => ({ ...d, [type]: { name: file.name, size: file.size, preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined } }));
       toast("Document uploaded and encrypted");
     } catch (e) { toast((e as Error).message, false); } finally { setUpBusy(null); }
@@ -174,13 +182,16 @@ export default function Wizard() {
               : <Input type={f.type ?? "text"} {...register(f.name)} />}</Field></div>))}</div>}
 
         {step === 4 && (<div><p className="mb-5 text-sm text-slate-500">Documents are validated by content, encrypted at rest and stored outside the web root.</p>
-          <div className="grid gap-5 md:grid-cols-3">{DOCS.map((d) => <DropZone key={d.type} def={d} uploaded={docs[d.type]} busy={upBusy === d.type} onFile={(f) => upload(d.type, f, d.accept)} />)}</div></div>)}
+          <div className="grid gap-5 md:grid-cols-3">{DOCS.map((d) => <DropZone key={d.type} def={d} uploaded={docs[d.type]} busy={upBusy === d.type} onFile={(f) => upload(d.type, f, d.accept)} />)}</div>
+          <p className="mt-4 text-xs text-slate-400">The national ID number and date of birth are read from the NID copy automatically (OCR) and compared with what you typed. Nothing leaves the server.</p>
+          {ocr && <OcrBanner ocr={ocr} />}</div>)}
 
         {step === 5 && (<div className="space-y-6"><h3 className="text-lg font-semibold">Final review</h3>
           <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">{STEPS.flatMap((s) => s.fields).map((f) => (
             <div key={f.name} className="flex justify-between gap-4 border-b border-slate-100 pb-2 text-sm dark:border-white/10"><span className="text-slate-500">{f.label}</span>
               <span className="text-right font-medium">{f.name === "national_id" || f.name === "phone" ? (values[f.name] ?? "—").toString().replace(/.(?=.{3})/g, "•") : values[f.name] || "—"}</span></div>))}</div>
           <div className="flex flex-wrap gap-2">{DOCS.map((d) => <Badge key={d.type} tone={docs[d.type] ? "green" : "amber"}>{d.label}: {docs[d.type] ? "uploaded" : "missing"}</Badge>)}</div>
+          {ocr && <OcrBanner ocr={ocr} />}
           {DOCS.some((d) => !docs[d.type]) && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">Missing documents will be flagged during KYC screening and raise the application risk.</p>}
           <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 rounded" checked={agree} onChange={(e) => setAgree(e.target.checked)} />I confirm that this applicant&apos;s information is accurate and was collected with their consent.</label></div>)}
 

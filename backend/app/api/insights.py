@@ -165,6 +165,6 @@ def system_health(
 
 
 @router.get("/system/pipeline")
-def pipeline(_: User = Depends(require_roles(Role.ADMIN, Role.COMPLIANCE))):
+def pipeline(_: User = Depends(require_roles(Role.ADMIN))):
     s = get_settings()
     return pipeline_service.pipeline_status(s.github_repository, s.github_token)
