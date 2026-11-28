@@ -100,7 +100,8 @@ def pipeline_status(repo: str, token: str = "") -> dict:
         return _cache["value"]
     try:
         runs = _fetch(
-            f"/repos/{repo}/actions/workflows/{WORKFLOW_FILE}/runs?per_page=1", token
+            f"/repos/{repo}/actions/workflows/{WORKFLOW_FILE}/runs?per_page=1",
+            token,
         ).get("workflow_runs", [])
         if not runs:
             out = {
@@ -112,7 +113,8 @@ def pipeline_status(repo: str, token: str = "") -> dict:
         else:
             r = runs[0]
             jobs = _fetch(
-                f"/repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100", token
+                f"/repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100",
+                token,
             ).get("jobs", [])
             out = {
                 "configured": True,

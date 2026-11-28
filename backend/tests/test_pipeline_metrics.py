@@ -1,5 +1,6 @@
 import pytest
 
+from app.core.config import settings
 from app.services import pipeline_service as ps
 
 
@@ -87,7 +88,11 @@ def test_github_failure_is_contained(monkeypatch):
     ps._cache.update(at=0.0, key=None, value=None)
 
 
-def test_pipeline_endpoint_rbac_and_shape(client, auth):
+def test_pipeline_endpoint_rbac_and_shape(client, auth, monkeypatch):
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    monkeypatch.setattr(settings, "GITHUB_REPOSITORY", "", raising=False)
+    ps._cache.update(at=0.0, key=None, value=None)
+
     assert (
         client.get("/api/v1/system/pipeline", headers=auth("officer")).status_code
         == 403

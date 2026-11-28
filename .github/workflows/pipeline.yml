@@ -161,14 +161,9 @@ jobs:
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high
       - name: S4 Trivy filesystem scan (vulnerabilities and secrets)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,secret
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
+        run: |
+          docker run --rm -v "$PWD:/repo" aquasecurity/trivy:latest fs \
+            --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /repo
 
   s4-depcheck:
     name: S4 OWASP Dependency-Check (optional, set repo variable ENABLE_DEPCHECK=true)
@@ -210,12 +205,10 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
           provenance: false
       - name: S5 Trivy image scan (blocks HIGH and CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: ${{ needs.s1-source.outputs.image }}/${{ matrix.component }}:${{ github.sha }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasecurity/trivy:latest image \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            ${{ needs.s1-source.outputs.image }}/${{ matrix.component }}:${{ github.sha }}
 
   # ---------------------------------------------------------------- S6
   s6-publish:
