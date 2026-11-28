@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ---- build stage: resolve wheels into an isolated venv --------------------
-FROM python:3.12.8-slim AS build
+FROM python:3.15.1-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
 RUN python -m venv /opt/venv
@@ -13,7 +13,7 @@ RUN V="$(sed -n 's/^opencv-python==//p' requirements.txt)" \
  && /opt/venv/bin/pip install --no-deps "opencv-python-headless==$V"
 
 # ---- runtime stage: no compilers, non-root, minimal surface ---------------
-FROM python:3.12.8-slim
+FROM python:3.15.1-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/opt/venv/bin:$PATH"
 WORKDIR /srv
 COPY --from=build /opt/venv /opt/venv
