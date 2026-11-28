@@ -6,7 +6,7 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 USER root
 RUN apk update && apk upgrade --no-cache && apk add --no-cache --upgrade libxml2 && rm -rf /var/cache/apk/*
 COPY infrastructure-spa.conf /etc/nginx/conf.d/default.conf
