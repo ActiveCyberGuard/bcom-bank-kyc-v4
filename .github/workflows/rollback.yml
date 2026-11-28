@@ -24,7 +24,7 @@ jobs:
       ENV_URL: ${{ vars.ENV_URL }}
       TAG: ${{ inputs.image_tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: S10 Require a configured server
         if: env.DEPLOY_HOST == ''
         run: |
