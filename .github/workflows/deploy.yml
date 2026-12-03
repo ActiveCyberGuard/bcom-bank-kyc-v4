@@ -29,7 +29,7 @@ jobs:
       IMAGE_TAG: ${{ inputs.image_tag }}
       REGISTRY_IMAGE: ${{ inputs.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # ---- Mode A: a real server was configured through environment secrets --------------------
       - name: "S7/S9 Deploy and migrate on remote host (deploy.sh does backup, migrate, switch, verify, rollback)"
