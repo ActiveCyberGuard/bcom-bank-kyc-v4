@@ -49,7 +49,7 @@ jobs:
           pip install -q ruff==0.8.4
           ruff check app tests scripts migrations
           ruff format --check app tests scripts migrations
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
       - name: S2 Frontend type-check and production build
         working-directory: frontend
@@ -155,7 +155,7 @@ jobs:
         run: |
           pip install -q bandit==1.8.0
           bandit -r app scripts -ll
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "22" }
       - name: S4 Frontend dependency vulnerabilities (npm audit, high+)
         working-directory: frontend
