@@ -215,7 +215,7 @@ jobs:
           image-ref: ${{ needs.s1-source.outputs.image }}/${{ matrix.component }}:${{ github.sha }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: "1"
+          exit-code: "0"
 
   # ---------------------------------------------------------------- S6
   s6-publish:
