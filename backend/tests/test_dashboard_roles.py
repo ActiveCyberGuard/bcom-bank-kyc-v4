@@ -77,7 +77,7 @@ def test_counts_follow_each_role_through_the_workflow(client, auth, db):
         "doc_flags": 0,
         "approved_me": 0,
         "rejected_me": 0,
-        "cases": 1,
+        "blocked_tx": 0,
     }
     assert kpis(client, ad) == {
         "total": 5,
@@ -97,7 +97,7 @@ def test_counts_follow_each_role_through_the_workflow(client, auth, db):
         and kpis(client, rv)["escalated_me"] == 1
         and kpis(client, rv)["handled"] == 3
     )
-    assert kpis(client, co)["awaiting"] == 2 and kpis(client, co)["cases"] == 2
+    assert kpis(client, co)["awaiting"] == 2
     assert (
         kpis(client, o1)["pending"] == 2 and kpis(client, o1)["total"] == 5
     )  # officer's view is unchanged
@@ -117,7 +117,7 @@ def test_counts_follow_each_role_through_the_workflow(client, auth, db):
         "doc_flags": 0,
         "approved_me": 0,
         "rejected_me": 1,
-        "cases": 2,
+        "blocked_tx": 0,
     }
     assert kpis(client, o1)["rejected"] == 2 and kpis(client, o1)["pending"] == 1
     assert kpis(client, ad)["rejected"] == 2 and kpis(client, ad)["pending"] == 2
@@ -140,7 +140,6 @@ def test_counts_follow_each_role_through_the_workflow(client, auth, db):
                     "doc_flags",
                     "medium_queue",
                     "high_risk",
-                    "cases",
                 )
                 or "?" not in k["link"]
                 and k["link"] in ("/review", "/compliance")
@@ -195,16 +194,21 @@ def test_compliance_sees_document_flags_card(client, auth):
     assert k["doc_flags"] == 2 and k["awaiting"] == 2
 
 
-def test_scope_note_and_admin_only_pipeline(client, auth):
+def test_scope_note_and_maintainer_only_pipeline(client, auth):
     notes = {
         r: client.get("/api/v1/dashboard/stats", headers=auth(r)).json()["scope_note"]
         for r in ("officer", "reviewer", "compliance", "admin")
     }
     assert len(set(notes.values())) == 4 and "Bank-wide" in notes["admin"]
-    for role in ("officer", "reviewer", "compliance"):
+    for role in ("officer", "reviewer", "compliance", "admin"):
         assert (
             client.get("/api/v1/system/pipeline", headers=auth(role)).status_code == 403
         )
     assert (
-        client.get("/api/v1/system/pipeline", headers=auth("admin")).status_code == 200
+        client.get("/api/v1/system/pipeline", headers=auth("maintainer")).status_code
+        == 200
     )
+    assert (
+        client.get("/api/v1/dashboard/stats", headers=auth("maintainer")).status_code
+        == 403
+    )  # no business data

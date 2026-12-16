@@ -1,7 +1,17 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, utcnow
@@ -114,4 +124,7 @@ class Account(Base):
     account_number: Mapped[str] = mapped_column(String(24), unique=True)
     account_type: Mapped[str] = mapped_column(String(20))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=True)
+    balance: Mapped[int] = mapped_column(
+        BigInteger, default=0, server_default="0"
+    )  # whole BDT (taka)
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

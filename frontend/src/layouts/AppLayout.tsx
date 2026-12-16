@@ -1,4 +1,4 @@
-import { Activity, ArrowLeft, ClipboardCheck, GitBranch, LayoutDashboard, LogOut, Menu, Moon, PlusCircle, ScrollText, ShieldAlert, Sliders, Sun, Users as UsersIcon, FileText, X } from "lucide-react";
+import { Activity, ArrowLeft, ArrowLeftRight, ClipboardCheck, GitBranch, LayoutDashboard, LogOut, Menu, Moon, PlusCircle, ScrollText, ShieldAlert, Sliders, Sun, Users as UsersIcon, FileText, X } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
@@ -10,15 +10,16 @@ import { label } from "../utils/format";
 
 const NAV: { to: string; text: string; icon: typeof Menu; roles?: Role[] }[] = [
   { to: "/", text: "Dashboard", icon: LayoutDashboard },
-  { to: "/applications", text: "Applications", icon: FileText },
+  { to: "/applications", text: "Applications", icon: FileText, roles: ["officer", "reviewer", "compliance", "admin"] },
   { to: "/applications/new", text: "New Application", icon: PlusCircle, roles: ["officer"] },
+  { to: "/transactions", text: "Transactions", icon: ArrowLeftRight, roles: ["officer", "compliance", "admin"] },
   { to: "/review", text: "Approval Center", icon: ClipboardCheck, roles: ["reviewer"] },
   { to: "/compliance", text: "Compliance Center", icon: ShieldAlert, roles: ["compliance"] },
   { to: "/audit", text: "Audit Trail", icon: ScrollText, roles: ["admin", "compliance"] },
   { to: "/risk-rules", text: "Risk Rules", icon: Sliders, roles: ["admin", "compliance"] },
   { to: "/users", text: "User Admin", icon: UsersIcon, roles: ["admin"] },
-  { to: "/system", text: "System Health", icon: Activity, roles: ["admin"] },
-  { to: "/pipeline", text: "DevSecOps Pipeline", icon: GitBranch, roles: ["admin"] },
+  { to: "/system", text: "System Health", icon: Activity, roles: ["admin", "maintainer"] },
+  { to: "/pipeline", text: "DevSecOps Pipeline", icon: GitBranch, roles: ["maintainer"] },
 ];
 
 function BackButton() {

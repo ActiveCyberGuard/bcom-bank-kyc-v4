@@ -12,7 +12,7 @@ from app.models.base import utcnow
 from app.models.screening import RiskRule
 from app.models.user import Role, User
 from app.schemas.application import RiskRuleUpdate
-from app.security.deps import get_current_user, require_roles
+from app.security.deps import require_roles, staff
 from app.services import (
     audit_service,
     dashboard_service,
@@ -25,7 +25,7 @@ _STARTED = time.time()
 
 
 @router.get("/dashboard/stats")
-def dashboard(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def dashboard(user: User = Depends(staff), db: Session = Depends(get_db)):
     data = dashboard_service.stats(db, user)
     if user.role in (Role.ADMIN.value, Role.COMPLIANCE.value):
         rows, _ = audit_service.query(db, page=1, page_size=6)
@@ -106,7 +106,8 @@ def update_rule(
 
 @router.get("/system/health")
 def system_health(
-    _: User = Depends(require_roles(Role.ADMIN)), db: Session = Depends(get_db)
+    _: User = Depends(require_roles(Role.ADMIN, Role.MAINTAINER)),
+    db: Session = Depends(get_db),
 ):
     since = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     recent = db.scalars(
@@ -165,6 +166,8 @@ def system_health(
 
 
 @router.get("/system/pipeline")
-def pipeline(_: User = Depends(require_roles(Role.ADMIN))):
+def pipeline(
+    _: User = Depends(require_roles(Role.MAINTAINER)),
+):  # Admin and Compliance are deliberately excluded
     s = get_settings()
     return pipeline_service.pipeline_status(s.github_repository, s.github_token)

@@ -11,10 +11,10 @@ import { api } from "../services/api";
 import type { Role, User } from "../types";
 import { fmtDateTime, label } from "../utils/format";
 
-const ROLES: Role[] = ["officer", "reviewer", "compliance", "admin"];
+const ROLES: Role[] = ["officer", "reviewer", "compliance", "admin", "maintainer"];
 const schema = z.object({
   username: z.string().regex(/^[a-zA-Z0-9._-]{3,64}$/, "3-64 letters, digits, . _ -"), email: z.string().email("Enter a valid email"),
-  full_name: z.string().min(2, "Enter the full name"), role: z.enum(["officer", "reviewer", "compliance", "admin"]),
+  full_name: z.string().min(2, "Enter the full name"), role: z.enum(["officer", "reviewer", "compliance", "admin", "maintainer"]),
   password: z.string().min(12, "At least 12 characters").regex(/[a-z]/, "Add a lowercase letter").regex(/[A-Z]/, "Add an uppercase letter").regex(/\d/, "Add a digit").regex(/[^\w\s]/, "Add a symbol"),
 });
 

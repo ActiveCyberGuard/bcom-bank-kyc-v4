@@ -9,11 +9,12 @@ New in this version
 - **OCR document cross-check:** the NID number and date of birth are read from the uploaded NID copy (PNG, JPG, PDF). A mismatch
   or unreadable document is marked, scored and routed to Compliance for a manual check.
 - **Role-aware dashboards:** officer, reviewer, compliance and admin each see counts that describe their own work.
-- **DevSecOps pipeline is Admin-only** (panel on the Admin dashboard plus a full page).
+- **Maintainer role:** the DevSecOps pipeline and platform health now belong to a separate Maintainer dashboard. Admin and Compliance no longer see the pipeline, and the Maintainer sees no customer data.
+- **BDT 50 lakh rule:** a withdrawal or transfer of 50 lakh or more is blocked if the account holder is on the sanctions or PEP list. Blocked attempts are recorded for Compliance.
 - A **Back** button on every page except the dashboard.
 
 ## Verified in the build environment
-104 tests pass on **SQLite and PostgreSQL 16**, 96% coverage, Ruff and Bandit clean, `pip-audit` and `npm audit` report 0 known
+121 tests pass on **SQLite and PostgreSQL 16**, 96% coverage, Ruff and Bandit clean, `pip-audit` and `npm audit` report 0 known
 vulnerabilities, workflows pass actionlint, Dockerfiles pass hadolint, gitleaks finds no secrets, OCR proven to work with the
 network disabled. Not run here: Docker builds and the GitHub pipeline (no Docker or GitHub in the sandbox).
 
@@ -42,3 +43,16 @@ network disabled. Not run here: Docker builds and the GitHub pipeline (no Docker
 - GitHub pipeline and Docker images are validated statically here; a first real run may need small tuning.
 - UI primitives are shadcn/ui-*style* components written by hand. No frontend unit tests yet.
 - See `docs/security.md` for the full list.
+
+## Demo users (password = the DEMO_PASSWORD you seed with)
+| Username | Role | Sees |
+|---|---|---|
+| `officer1` | Officer (maker) | own applications, operates accounts (deposit, withdraw, transfer) |
+| `reviewer1` | Reviewer (checker) | review queue and decisions |
+| `compliance1` | Compliance | high-risk cases, blocked transactions, audit trail |
+| `admin1` | Administrator | users, risk rules, audit, system health (not the pipeline) |
+| `maintainer1` | System maintainer | **only** the DevSecOps pipeline and platform health |
+
+Try the 50 lakh rule as `officer1` on the Transactions page. Dr. Anwar Hossain Sarker (a PEP cleared by Compliance) is blocked at
+BDT 50,00,000 or more, while Ayesha Siddiqua (clean) can move 55 lakh. Account numbers are listed on the Transactions page as
+`compliance1`.

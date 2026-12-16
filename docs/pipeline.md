@@ -37,7 +37,7 @@ flowchart LR
 3. **Environments** (Settings → Environments): create `dev`, `staging`, `production`. On `production` enable **Required reviewers** and add yourself. That is the manual approval gate.
 4. **Optional secrets** for SonarQube: `SONAR_TOKEN` (repo secret), `SONAR_HOST_URL` (variable, default sonarcloud.io), and set `sonar.organization` in `sonar-project.properties`.
 5. **Optional real servers:** per environment add secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and variable `ENV_URL`. Without them the pipeline deploys a **real ephemeral stack on the runner** (PostgreSQL, migrations, Nginx, the pushed images), runs the health check, smoke test and ZAP against it, then discards it.
-6. **Live dashboard:** set `GITHUB_REPOSITORY=owner/repo` (and `GITHUB_TOKEN` for private repos) in the backend `.env`.
+6. **Live dashboard:** set `GITHUB_REPOSITORY=owner/repo` (and `GITHUB_TOKEN` for private repos) in the backend `.env`. The pipeline view belongs to the **Maintainer** role only (create one in User administration, role `maintainer`); Admin and Compliance cannot open it.
 
 Git flow: `feature/*` or `fix/*` → pull request into `develop` → merge → Dev. Release PR `develop → main` → Dev → Staging → approval → Production.
 

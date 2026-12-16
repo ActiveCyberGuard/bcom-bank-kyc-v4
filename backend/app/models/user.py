@@ -13,6 +13,7 @@ class Role(str, enum.Enum):
     REVIEWER = "reviewer"  # Checker
     COMPLIANCE = "compliance"  # Compliance Officer
     ADMIN = "admin"
+    MAINTAINER = "maintainer"  # System maintainers (DevOps): pipeline and infrastructure only, no customer data
 
 
 class User(Base):

@@ -9,6 +9,7 @@ from app.models.audit import AuditLog
 from app.models.base import Base
 from app.models.screening import RiskRule, WatchlistEntry
 from app.models.token import RevokedToken
+from app.models.transaction import Transaction, TxStatus, TxType
 from app.models.user import Role, User
 
 __all__ = [
@@ -22,6 +23,9 @@ __all__ = [
     "RiskRule",
     "Role",
     "StatusHistory",
+    "Transaction",
+    "TxStatus",
+    "TxType",
     "User",
     "WatchlistEntry",
 ]

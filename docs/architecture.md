@@ -59,6 +59,7 @@ Each role's counts come from its own scope, computed in `dashboard_service.py`:
 | Officer | applications I created (drafts, in progress, approved, rejected, high risk) |
 | Reviewer | my review queue, approved/rejected **by me**, escalated by me |
 | Compliance | cases that reached Compliance, critical, document-check flags, approved/rejected by me |
-| Admin | bank-wide submitted applications. The DevSecOps pipeline panel is **Admin-only** |
+| Admin | bank-wide submitted applications and system health (no pipeline) |
+| Maintainer | no business numbers at all: the **DevSecOps pipeline** and platform health only |
 
 Every card links to a list with the same filter, and a test asserts that the card number equals the list size.

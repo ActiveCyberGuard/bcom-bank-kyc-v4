@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import applications, audit, auth, health, insights, users
+from app.api import applications, audit, auth, health, insights, transactions, users
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.metrics import MetricsMiddleware, metrics_response
@@ -60,6 +60,7 @@ def create_app() -> FastAPI:
         audit.router,
         applications.router,
         insights.router,
+        transactions.router,
     ):
         app.include_router(r)
     return app

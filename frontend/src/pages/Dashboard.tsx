@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Clock, FileSearch, FileText, GitBranch, PencilLine, PlusCircle, Send, ShieldAlert, XCircle } from "lucide-react";
+import { Activity, AlertTriangle, Ban, CheckCircle2, Clock, Database, FileSearch, FileText, GitBranch, PencilLine, PlusCircle, Send, ShieldAlert, ShieldCheck, ShieldX, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -26,7 +26,7 @@ const LOOK: Record<string, { icon: typeof Clock; tone: string }> = {
   rejected: { icon: XCircle, tone: RED }, rejected_me: { icon: XCircle, tone: RED },
   high_risk: { icon: AlertTriangle, tone: ORANGE }, critical: { icon: AlertTriangle, tone: ORANGE },
   awaiting_compliance: { icon: ShieldAlert, tone: VIOLET }, escalated_me: { icon: Send, tone: VIOLET }, handled: { icon: CheckCircle2, tone: BLUE },
-  doc_flags: { icon: FileSearch, tone: ORANGE },
+  doc_flags: { icon: FileSearch, tone: ORANGE }, blocked_tx: { icon: Ban, tone: RED },
 };
 
 function KpiCard({ k }: { k: Kpi }) {
@@ -73,7 +73,7 @@ function PipelineSummary() {
   );
 }
 
-export default function Dashboard() {
+function BusinessDashboard() {
   const { user } = useAuth();
   const { data, error, loading, reload } = useAsync(() => api.get<Stats>("/api/v1/dashboard/stats"), []);
   const [mode, setMode] = useState<"weekly" | "monthly">("weekly");
@@ -83,6 +83,7 @@ export default function Dashboard() {
     reviewer: [{ to: "/review", text: "Open approval center", icon: CheckCircle2 }],
     compliance: [{ to: "/compliance", text: "Open compliance center", icon: ShieldAlert }, { to: "/audit", text: "Audit trail", icon: FileText }],
     admin: [{ to: "/system", text: "System health", icon: ShieldAlert }, { to: "/audit", text: "Audit trail", icon: FileText }],
+    maintainer: [],
   }[user!.role];
 
   return (
@@ -94,7 +95,6 @@ export default function Dashboard() {
       ) : (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.kpis.map((k) => <KpiCard key={k.key} k={k} />)}</div>
-          {user!.role === "admin" && <PipelineSummary />}
           <div className="grid gap-6 lg:grid-cols-3">
             <Card className="p-5 lg:col-span-2">
               <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Application trend</h3>
@@ -139,4 +139,37 @@ export default function Dashboard() {
       )}
     </>
   );
+}
+
+interface Health { status: string; uptime_seconds: number; database: string; audit_chain: { valid: boolean; checked: number }; security_today: { failed_logins: number; blocked_logins: number; access_denied: number } }
+const uptime = (s: number) => `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+
+/** Home for the people who maintain the platform: pipeline and infrastructure health, no customer data. */
+function MaintainerHome() {
+  const { user } = useAuth();
+  const { data, error, reload } = useAsync(() => api.get<Health>("/api/v1/system/health"), []);
+  return (
+    <>
+      <PageHeader title={`System operations, ${user?.full_name.split(" ")[0]}`}
+        subtitle="Pipeline and platform health. This role cannot see customer applications, documents, transactions or audit data."
+        actions={<><Link to="/pipeline"><Button><GitBranch className="h-4 w-4" />Open pipeline</Button></Link><Link to="/system"><Button variant="secondary"><Activity className="h-4 w-4" />System health</Button></Link></>} />
+      <div className="space-y-6">
+        <PipelineSummary />
+        {error ? <Card><ErrorState message={error} onRetry={reload} /></Card> : !data ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card className="p-5"><Activity className="mb-2 h-5 w-5 text-emerald-500" /><div className="text-sm text-slate-500">API status</div><div className="text-xl font-bold capitalize">{data.status}</div><div className="text-xs text-slate-400">uptime {uptime(data.uptime_seconds)}</div></Card>
+            <Card className="p-5"><Database className="mb-2 h-5 w-5 text-royal-500" /><div className="text-sm text-slate-500">Database</div><div className="text-xl font-bold uppercase">{data.database}</div></Card>
+            <Card className="p-5">{data.audit_chain.valid ? <ShieldCheck className="mb-2 h-5 w-5 text-emerald-500" /> : <ShieldX className="mb-2 h-5 w-5 text-red-500" />}<div className="text-sm text-slate-500">Audit chain</div><div className="text-xl font-bold">{data.audit_chain.valid ? "Intact" : "TAMPERED"}</div></Card>
+            <Card className="p-5"><div className="text-sm text-slate-500">Security events today</div><div className="mt-1 space-y-1 text-sm"><div className="flex justify-between">Failed logins<b>{data.security_today.failed_logins}</b></div><div className="flex justify-between">Blocked<b>{data.security_today.blocked_logins}</b></div><div className="flex justify-between">Access denied<b>{data.security_today.access_denied}</b></div></div></Card>
+          </div>)}
+      </div>
+    </>
+  );
+}
+
+export default function Dashboard() {
+  const { user } = useAuth();
+  return user?.role === "maintainer" ? <MaintainerHome /> : <BusinessDashboard />;
 }

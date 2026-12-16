@@ -10,6 +10,7 @@ import Audit from "./pages/Audit";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
 import Pipeline from "./pages/Pipeline";
+import Transactions from "./pages/Transactions";
 import RiskRules from "./pages/RiskRules";
 import System from "./pages/System";
 import Users from "./pages/Users";
@@ -33,18 +34,19 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route element={user ? <AppLayout /> : <Navigate to="/login" replace />}>
           <Route path="/" element={<Dashboard />} />
-          <Route path="/applications" element={<Applications />} />
+          <Route path="/applications" element={<Guard roles={["officer", "reviewer", "compliance", "admin"]}><Applications /></Guard>} />
           <Route path="/applications/new" element={<Guard roles={["officer"]}><Wizard /></Guard>} />
           <Route path="/applications/:ref/edit" element={<Guard roles={["officer"]}><Wizard /></Guard>} />
-          <Route path="/applications/:ref" element={<ApplicationDetail />} />
-          <Route path="/applications/:ref/account" element={<AccountSuccess />} />
+          <Route path="/applications/:ref" element={<Guard roles={["officer", "reviewer", "compliance", "admin"]}><ApplicationDetail /></Guard>} />
+          <Route path="/applications/:ref/account" element={<Guard roles={["officer", "reviewer", "compliance", "admin"]}><AccountSuccess /></Guard>} />
           <Route path="/review" element={<Guard roles={["reviewer"]}><Applications fixedStatus="PENDING_REVIEW" title="Approval center" subtitle="Applications awaiting your maker-checker review." /></Guard>} />
           <Route path="/compliance" element={<Guard roles={["compliance"]}><Applications fixedStatus="PENDING_COMPLIANCE" title="Compliance center" subtitle="High-risk cases, sanctions matches and PEP flags awaiting compliance approval." /></Guard>} />
           <Route path="/audit" element={<Guard roles={["admin", "compliance"]}><Audit /></Guard>} />
           <Route path="/risk-rules" element={<Guard roles={["admin", "compliance"]}><RiskRules /></Guard>} />
           <Route path="/users" element={<Guard roles={["admin"]}><Users /></Guard>} />
-          <Route path="/pipeline" element={<Guard roles={["admin"]}><Pipeline /></Guard>} />
-          <Route path="/system" element={<Guard roles={["admin"]}><System /></Guard>} />
+          <Route path="/pipeline" element={<Guard roles={["maintainer"]}><Pipeline /></Guard>} />
+          <Route path="/transactions" element={<Guard roles={["officer", "compliance", "admin"]}><Transactions /></Guard>} />
+          <Route path="/system" element={<Guard roles={["admin", "maintainer"]}><System /></Guard>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

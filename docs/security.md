@@ -67,3 +67,40 @@ document: the application is **marked, scored (`doc_mismatch` 60, `doc_unverifie
 printed fields are not understood (Bangla *digits* are converted); a skilled forger who prints the correct NID on a fake card
 passes OCR, which is why OCR only *adds* a check and a human still decides; tested on synthetic cards, not real photos with glare.
 Ambiguous numeric dates are read day-first (Bangladesh convention).
+
+## High-value transaction control (BDT 50 lakh rule)
+
+A withdrawal or transfer of **BDT 5,000,000 (50 lakh) or more** is allowed only if the account holder is **not** on the sanctions or PEP list.
+
+| Aspect | Behaviour |
+|---|---|
+| When it runs | at the moment of the request, against the **current** lists (a customer who was clean at onboarding can be listed later) |
+| What blocks | any hit on either list: a confirmed match **or** a potential (fuzzy) match, because a potential match cannot be cleared automatically |
+| Effect of a block | nothing moves (balances unchanged), HTTP 403, the attempt is stored as `BLOCKED` for Compliance and audited as `TRANSACTION_BLOCKED` |
+| Boundary | `amount >= threshold`: exactly 50 lakh is screened, 49,99,999 is not |
+| Not screened | deposits (inflows) and amounts below the threshold |
+| Threshold | configuration (`HIGH_VALUE_THRESHOLD`, default 5000000), not code |
+| Concurrency | account rows are locked in a fixed order, so two simultaneous withdrawals cannot spend the same money |
+| Audit | amount, type, list result and reference only; never account numbers, names or NIDs |
+| Who can act | only Officers operate accounts; Compliance and Admin have a read-only view; Reviewer and Maintainer have none |
+
+**Limitations (say them in the viva):** the *receiving* account holder of a transfer is not screened (only the sender is, as specified);
+splitting one large amount into several smaller ones ("structuring") is not detected, which a real bank handles with a cumulative
+24-hour rule; there is no release workflow for a blocked potential match yet, Compliance resolves it by updating the watchlist or the
+customer file and the officer retries. Balances are whole taka on demo accounts, not a ledger.
+
+## Separation of duties: the Maintainer role
+
+The people who maintain the platform get their own role and dashboard. A **Maintainer** sees the DevSecOps pipeline and platform health and
+**nothing else**: no applications, documents, transactions, audit log or user list (all return 403, tested, and the query layer
+returns zero rows even if a route forgot its check). Admin and Compliance can no longer open the pipeline. Who sees what:
+
+| | Officer | Reviewer | Compliance | Admin | Maintainer |
+|---|---|---|---|---|---|
+| Customer applications and documents | own | all submitted | all submitted | list, no unmasking | **no** |
+| Operate accounts (deposit, withdraw, transfer) | **yes** | no | no | no | no |
+| View transactions | own | no | all | all | **no** |
+| Audit trail | no | no | yes | yes | **no** |
+| Users and roles | no | no | no | yes | no |
+| System health | no | no | no | yes | yes |
+| DevSecOps pipeline | no | no | no | **no** | **yes** |

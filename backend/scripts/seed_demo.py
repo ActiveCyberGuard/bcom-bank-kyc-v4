@@ -27,6 +27,7 @@ DEMO = [
     ("reviewer1", "Imran Chowdhury (Demo)", Role.REVIEWER),
     ("compliance1", "Farzana Karim (Demo)", Role.COMPLIANCE),
     ("admin1", "Tahmid Hasan (Demo)", Role.ADMIN),
+    ("maintainer1", "Sabbir Ahmed (Demo, DevOps)", Role.MAINTAINER),
 ]
 
 WATCHLIST = [
@@ -210,7 +211,7 @@ APPLICANTS = [
             postal_code="6000",
         ),
         True,
-        None,
+        "approve",
     ),
     (
         "Mahbub Alam Chowdhury",
@@ -390,6 +391,75 @@ def seed_applicants(db, users: dict) -> int:
     return len(APPLICANTS)
 
 
+def seed_money(db, users: dict) -> int:
+    """Fund the demo accounts and run a few transactions, including one the sanctions/PEP rule blocks."""
+    from sqlalchemy import select
+
+    from app.models.application import Account, Applicant
+    from app.models.transaction import Transaction
+    from app.services import transaction_service as txs
+
+    if db.scalar(select(Transaction.id).limit(1)):
+        return 0
+    officer = users["officer"]
+    numbers: dict[str, str] = {}
+    for acct in db.scalars(select(Account)):
+        holder = svc.get_pii(db.get(Applicant, acct.applicant_id)).get("full_name", "")
+        numbers[holder.split(",")[0]] = acct.account_number
+    funds = {
+        "Ayesha Siddiqua": 12_000_000,
+        "Mahfuzur Rahman": 9_000_000,
+        "Shirin Sultana": 7_500_000,
+        "Dr. Anwar Hossain Sarker": 20_000_000,
+    }
+    for name, amount in funds.items():
+        if name in numbers:
+            db.scalar(
+                select(Account).where(Account.account_number == numbers[name])
+            ).balance = amount
+    db.commit()
+
+    def attempt(kind, src, dst, amount, note):
+        try:
+            txs.execute(
+                db,
+                officer,
+                tx_type=kind,
+                from_number=numbers[src],
+                to_number=numbers.get(dst) if dst else None,
+                amount=amount,
+                note=note,
+                ip="127.0.0.1",
+            )
+        except txs.TxError:
+            pass  # a block is the expected, recorded outcome
+
+    attempt("transfer", "Ayesha Siddiqua", "Mahfuzur Rahman", 250_000, "Rent")
+    attempt("withdrawal", "Mahfuzur Rahman", None, 80_000, "Cash")
+    attempt(
+        "transfer",
+        "Ayesha Siddiqua",
+        "Mahfuzur Rahman",
+        5_500_000,
+        "Property payment, over 50 lakh and screened clean",
+    )
+    attempt(
+        "transfer",
+        "Dr. Anwar Hossain Sarker",
+        "Mahfuzur Rahman",
+        6_000_000,
+        "Blocked: confirmed PEP, over 50 lakh",
+    )
+    attempt(
+        "withdrawal",
+        "Shirin Sultana",
+        None,
+        5_000_000,
+        "Blocked: potential PEP match, exactly 50 lakh",
+    )
+    return 5
+
+
 def main() -> None:
     password = os.environ.get("DEMO_PASSWORD")
     generated = password is None
@@ -399,6 +469,7 @@ def main() -> None:
     with SessionLocal() as db:
         users = seed_users(db, password)
         n = seed_applicants(db, users)
+        seed_money(db, users)
     print("Demo users: " + ", ".join(u for u, _, _ in DEMO))
     print(
         f"Seeded {n} synthetic applicants"

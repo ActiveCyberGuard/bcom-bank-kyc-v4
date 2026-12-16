@@ -266,8 +266,10 @@ def decide(
 
 def visible_to(user: User):
     """SQL filter: which applications a given role may see."""
-    from sqlalchemy import and_, or_
+    from sqlalchemy import and_, false, or_
 
+    if user.role == Role.MAINTAINER.value:
+        return false()  # maintainers never see customer applications
     if user.role == Role.OFFICER.value:
         return Applicant.created_by == user.id
     if user.role == Role.REVIEWER.value:

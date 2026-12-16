@@ -72,3 +72,24 @@ sequenceDiagram
   end
 ```
 Because the comparison runs again at submission, editing a field after the upload cannot hide a mismatch.
+
+## 6. High-value transaction
+
+```mermaid
+sequenceDiagram
+  participant O as Officer
+  participant API as FastAPI
+  participant W as Sanctions + PEP lists (current)
+  participant DB as PostgreSQL
+  O->>API: withdrawal or transfer of amount
+  API->>DB: lock the account rows (fixed order)
+  alt amount >= BDT 50 lakh
+    API->>W: screen the account holder now
+    alt listed (confirmed or potential)
+      API->>DB: store BLOCKED attempt, audit it, no balance change
+      API-->>O: 403 Blocked, Compliance review required
+    end
+  end
+  API->>DB: check balance, move money, store COMPLETED, audit
+  API-->>O: 201 Completed
+```

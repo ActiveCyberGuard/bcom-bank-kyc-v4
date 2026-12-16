@@ -28,6 +28,7 @@ class Settings(BaseSettings):
         ""  # optional, only needed for private repos / higher rate limits
     )
     max_upload_bytes: int = 5 * 1024 * 1024
+    high_value_threshold: int = 5_000_000  # BDT 50 lakh: transfers/withdrawals at or above this are screened first
 
     @field_validator("field_encryption_key")
     @classmethod

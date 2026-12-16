@@ -79,6 +79,15 @@ def _check(
     }
 
 
+def screen_watchlists(db: Session, pii: dict) -> dict:
+    """Screen one person against the CURRENT sanctions and PEP lists (used at onboarding and before big transactions)."""
+    out = {}
+    for list_type in ("sanctions", "pep"):
+        status, detail, kind = _watchlist(db, list_type, pii)
+        out[list_type] = {"status": status, "detail": detail, "kind": kind}
+    return out
+
+
 def _watchlist(db: Session, list_type: str, pii: dict) -> tuple[str, str, str | None]:
     name, nid, dob = (
         pii.get("full_name") or "",

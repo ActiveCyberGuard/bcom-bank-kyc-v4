@@ -88,11 +88,16 @@ def test_github_failure_is_contained(monkeypatch):
 
 
 def test_pipeline_endpoint_rbac_and_shape(client, auth):
-    assert (
-        client.get("/api/v1/system/pipeline", headers=auth("officer")).status_code
-        == 403
-    )
-    r = client.get("/api/v1/system/pipeline", headers=auth("admin")).json()
+    for role in (
+        "officer",
+        "reviewer",
+        "compliance",
+        "admin",
+    ):  # the pipeline is a maintainer-only view
+        assert (
+            client.get("/api/v1/system/pipeline", headers=auth(role)).status_code == 403
+        )
+    r = client.get("/api/v1/system/pipeline", headers=auth("maintainer")).json()
     assert r["configured"] is False and len(r["stages"]) == 11
 
 

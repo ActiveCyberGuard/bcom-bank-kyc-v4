@@ -11,7 +11,7 @@ NEW = {
 
 def test_admin_can_list_and_create_users(client, auth):
     h = auth("admin")
-    assert len(client.get("/api/v1/users", headers=h).json()) == 4
+    assert len(client.get("/api/v1/users", headers=h).json()) == 5
     r = client.post("/api/v1/users", headers=h, json=NEW)
     assert r.status_code == 201 and "password" not in r.json()
     assert client.post("/api/v1/users", headers=h, json=NEW).status_code == 409

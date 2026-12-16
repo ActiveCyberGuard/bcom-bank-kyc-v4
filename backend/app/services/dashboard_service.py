@@ -9,11 +9,12 @@ admin       bank-wide, submitted applications (drafts are private to their offic
 from collections import Counter
 from datetime import timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.application import Applicant, AppStatus, StatusHistory
 from app.models.base import as_utc, utcnow
+from app.models.transaction import Transaction, TxStatus
 from app.models.user import Role, User
 from app.services.application_service import serialize, visible_to
 
@@ -195,11 +196,16 @@ def _kpis(db: Session, user: User, rows: list[Applicant]) -> list[dict]:
                 "/applications?status=REJECTED&decided=me",
             ),
             _k(
-                "cases",
-                "Cases reached Compliance",
-                len(rows),
-                "All time",
-                "/applications",
+                "blocked_tx",
+                "Blocked transactions",
+                db.scalar(
+                    select(func.count())
+                    .select_from(Transaction)
+                    .where(Transaction.status == TxStatus.BLOCKED)
+                )
+                or 0,
+                "Sanctions or PEP stops on BDT 50 lakh+",
+                "/transactions?status=BLOCKED",
             ),
         ]
     return [

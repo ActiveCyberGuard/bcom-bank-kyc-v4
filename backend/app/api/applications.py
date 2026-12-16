@@ -21,7 +21,7 @@ from app.models.application import Account, Applicant, ApplicationDocument, AppS
 from app.models.user import Role, User
 from app.schemas.application import ApplicantInput, DecisionRequest
 from app.security.crypto import DecryptionError
-from app.security.deps import get_current_user, require_roles
+from app.security.deps import require_roles, staff
 from app.security.ratelimit import client_ip
 from app.services import application_service as svc
 from app.services import audit_service, document_service, ocr_service
@@ -74,7 +74,7 @@ def list_applications(
     escalated: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    user: User = Depends(get_current_user),
+    user: User = Depends(staff),
     db: Session = Depends(get_db),
 ):
     stmt = select(Applicant).where(svc.visible_to(user))
@@ -116,7 +116,7 @@ def get_application(
     ref: str,
     request: Request,
     reveal: bool = False,
-    user: User = Depends(get_current_user),
+    user: User = Depends(staff),
     db: Session = Depends(get_db),
 ):
     app = _load(db, user, ref)
@@ -232,7 +232,7 @@ def download(
     ref: str,
     doc_id: uuid.UUID,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(staff),
     db: Session = Depends(get_db),
 ):
     app = _load(db, user, ref)
@@ -264,7 +264,7 @@ def download(
 
 @router.get("/{ref}/document-check")
 def document_check(
-    ref: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+    ref: str, user: User = Depends(staff), db: Session = Depends(get_db)
 ):
     """OCR cross-check of the NID copy against the entered NID/DOB (flags only, no personal values)."""
     app = _load(db, user, ref)
@@ -298,9 +298,7 @@ def decision(
 
 
 @router.get("/{ref}/account")
-def account(
-    ref: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)
-):
+def account(ref: str, user: User = Depends(staff), db: Session = Depends(get_db)):
     app = _load(db, user, ref)
     acct = db.scalar(select(Account).where(Account.applicant_id == app.id))
     if not acct:

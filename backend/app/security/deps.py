@@ -69,3 +69,7 @@ def require_roles(*roles: Role):
         return user
 
     return checker
+
+
+# Everyone who works with customer applications. System maintainers are deliberately NOT included.
+staff = require_roles(Role.OFFICER, Role.REVIEWER, Role.COMPLIANCE, Role.ADMIN)

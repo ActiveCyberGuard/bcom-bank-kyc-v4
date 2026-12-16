@@ -59,3 +59,12 @@ Without Docker, use SQLite as in the root `README.md`.
 | Backend memory grows | the OCR engine needs roughly 0.5-1 GB RAM; give the container at least 1 GB |
 | `pip install` fails on `rapidocr-onnxruntime` | it supports Python 3.8 to 3.12. Use Python 3.11 or 3.12, not 3.13 |
 | Old applications have no OCR data | they are checked lazily on the next document-check or submission |
+
+## Transactions and the Maintainer role
+
+| Task | How |
+|---|---|
+| Change the 50 lakh limit | set `HIGH_VALUE_THRESHOLD` (whole taka) in the backend environment and restart |
+| A customer is blocked and should not be | Compliance verifies, corrects the watchlist entry or the customer file, then the officer retries |
+| Create the people who maintain the platform | Admin, User administration, role **Maintainer** (they get the pipeline and health only) |
+| Pipeline page says "Not connected" | set `GITHUB_REPOSITORY=owner/repo` (and `GITHUB_TOKEN` if private), restart; log in as a Maintainer |

@@ -1,4 +1,4 @@
-export type Role = "officer" | "reviewer" | "compliance" | "admin";
+export type Role = "officer" | "reviewer" | "compliance" | "admin" | "maintainer";
 export interface User { id: string; username: string; email: string; full_name: string; role: Role; is_active: boolean; last_login_at: string | null; created_at: string }
 export type Status = "DRAFT" | "SUBMITTED" | "KYC_SCREENING" | "PENDING_REVIEW" | "PENDING_COMPLIANCE" | "APPROVED" | "REJECTED";
 export type Risk = "low" | "medium" | "high";
@@ -24,3 +24,9 @@ export interface OcrResult {
   nid_found: boolean; dob_found: boolean; nid_match: boolean | null; dob_match: boolean | null;
 }
 export interface Kpi { key: string; label: string; value: number; hint: string; link: string }
+export interface TxItem {
+  reference: string; tx_type: "deposit" | "withdrawal" | "transfer"; status: "COMPLETED" | "BLOCKED"; amount: number;
+  from_account: string | null; to_account: string | null; by: string | null; note: string | null; block_reason: string | null;
+  screening: { checked: boolean; sanctions?: string; pep?: string } | null; created_at: string;
+}
+export interface AccountSummary { account_number: string; account_type: string; balance: number; holder: string; demo: boolean }
