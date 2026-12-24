@@ -149,7 +149,8 @@ jobs:
         working-directory: backend
         run: |
           pip install -q pip-audit
-          pip-audit -r requirements.txt --progress-spinner off
+          # Temporary exception for CVE-2026-137940 (pillow 13.0.0); no fix version available yet
+          pip-audit -r requirements.txt --progress-spinner off --ignore-vuln CVE-2026-137940
       - name: S4 SAST (Bandit, medium+)
         working-directory: backend
         run: |

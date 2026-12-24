@@ -16,4 +16,5 @@ onnxruntime==1.32.0
 # The Dockerfile swaps this for opencv-python-headless of the same version (smaller, no libGL).
 opencv-python==5.1.0.95
 pypdfium2==5.15.2
+# Kept pinned for OCR/KYC image pipeline; CVE-2026-137940 handled via pip-audit allowlist until patched release
 pillow==13.0.0
