@@ -119,7 +119,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: coverage, path: backend }
       - name: S2 SonarQube analysis and quality gate
         if: env.SONAR_TOKEN != ''
