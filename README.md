@@ -56,3 +56,5 @@ network disabled. Not run here: Docker builds and the GitHub pipeline (no Docker
 Try the 50 lakh rule as `officer1` on the Transactions page. Dr. Anwar Hossain Sarker (a PEP cleared by Compliance) is blocked at
 BDT 50,00,000 or more, while Ayesha Siddiqua (clean) can move 55 lakh. Account numbers are listed on the Transactions page as
 `compliance1`.
+## Contributors
+Rashidul Hasan (RHm2027)
